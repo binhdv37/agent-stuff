@@ -49,6 +49,10 @@ required inputs, defaults, and policy constraints.
   must exist; duplicate and self references are invalid. Cycles between distinct
   items are allowed and deduplicated during selection. The relation is optional
   installation grouping, not authorization or runtime dependency enforcement.
+- Agent `policy` is optional. Omission emits no native permission overrides; it
+  does not mean deny-all or guaranteed access. A present policy defaults omitted
+  decisions to deny. A helper without policy cannot satisfy restricted
+  `delegation_targets`.
 - `policy.write_paths` patterns are relative to the project, not the definition's
   directory.
 

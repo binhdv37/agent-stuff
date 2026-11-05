@@ -90,3 +90,53 @@ test('runtime OpenCode discovers generated agents with restricted permissions', 
   assert.equal(reviewer.tools.edit, false);
   assert.equal(reviewer.tools.bash, false);
 });
+
+test('omitted policy is preserved while empty and partial policies retain deny defaults', async t => {
+  const dir = await temporary(t);
+  const file = path.join(dir, 'core/agents/bdv-reviewer/definition.yaml');
+  const definition = parse(await readFile(file, 'utf8'));
+  const { stringify } = await import('yaml');
+  for (const policy of [undefined, {}, { workspace_read: 'allow' }]) {
+    await writeFile(file, stringify({ ...definition, policy }));
+    const catalog = await loadCatalog(path.join(dir, 'core'));
+    const asset = catalog.get('agent/bdv-reviewer')!;
+    assert.equal(asset.definition.kind, 'agent');
+    if (asset.definition.kind !== 'agent') throw new Error('Expected agent');
+    if (policy === undefined) assert.equal(asset.definition.policy, undefined);
+    else {
+      assert.equal(asset.definition.policy!.workspace_read, 'workspace_read' in policy ? 'allow' : 'deny');
+      for (const field of ['workspace_write', 'shell', 'questions', 'delegation'] as const) {
+        assert.equal(asset.definition.policy![field], 'deny');
+      }
+    }
+    const { getAdapter } = await import('../adapters/index.js');
+    for (const harness of ['opencode', 'claude-code'] as const) {
+      const adapter = getAdapter(harness);
+      if (harness === 'claude-code' && policy && !('workspace_read' in policy)) {
+        assert.equal(adapter.check(asset, catalog).status, 'unsupported');
+        assert.throws(() => adapter.render(asset, catalog), /Cannot render/);
+        continue;
+      }
+      const metadata = parse(adapter.render(asset, catalog)[0]!.content.toString().split('---')[1]!);
+      if (policy === undefined) {
+        for (const field of ['permission', 'tools', 'disallowedTools', 'permissionMode']) {
+          assert.equal(Object.hasOwn(metadata, field), false);
+        }
+      } else if (harness === 'opencode') {
+        assert.equal(metadata.permission['*'], 'deny');
+        assert.equal(metadata.permission.bash, 'deny');
+        assert.equal(metadata.permission.read, 'workspace_read' in policy ? 'allow' : 'deny');
+      } else assert.deepEqual(metadata.tools, ['Read', 'Glob', 'Grep']);
+    }
+    assert.equal(getAdapter('codex').check(asset, catalog).status, 'unsupported');
+  }
+});
+
+test('restricted delegation rejects a helper whose policy is omitted', async t => {
+  const dir = await temporary(t);
+  const file = path.join(dir, 'core/agents/test-reader/definition.yaml');
+  const { policy: _policy, ...definition } = parse(await readFile(file, 'utf8'));
+  const { stringify } = await import('yaml');
+  await writeFile(file, stringify(definition));
+  await assert.rejects(loadCatalog(path.join(dir, 'core')), /delegate agent\/test-reader must be read-only/);
+});

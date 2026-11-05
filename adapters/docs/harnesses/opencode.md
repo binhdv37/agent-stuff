@@ -2,10 +2,11 @@
 
 Target: local **V1**, project `.opencode`, global `~/.config/opencode`.
 Docs đọc **2026-09-30**, nhánh `/docs/`, không pin release; binary lúc author
-chưa ghi nhận. Adapter `opencode`, revision 3; code `adapters/opencode/index.ts`.
-Revision 3 nhận core contract 4 và `install_with` do installer xử lý; native mapping
-không đổi, không có lượt đọc docs native mới.
-Revision 2 giữ native mapping revision 1, không có lượt đọc docs mới.
+chưa ghi nhận. Adapter `opencode`, revision **4**; code `adapters/opencode/index.ts`.
+Revision 4 nhận core contract 5; agent không policy bỏ toàn bộ `permission`, dùng
+quyền mặc định/cấu hình môi trường native. Policy tường minh giữ mapping cũ.
+Đọc lại docs agents **2026-11-05** cho omission; không đổi target sang V2.
+Baseline discovery/skills/commands trước đó giữ ngày **2026-09-30**.
 
 ## Mapping đang dùng
 

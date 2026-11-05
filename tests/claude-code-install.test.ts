@@ -21,7 +21,7 @@ for (const scope of ['project', 'global']) {
       XDG_CONFIG_HOME: path.join(home, '.config'), XDG_DATA_HOME: path.join(home, '.local/share') };
     const destination = ['--agent', 'claude-code', '--scope', scope,
       ...(scope === 'project' ? ['--project', project] : [])];
-    const selection = ['--only', 'skill/bdv-code-review', '--only', 'agent/bdv-reviewer'];
+    const selection = ['--only', 'skill/bdv-code-review'];
     const run = (...args: string[]) => execFileSync(process.execPath,
       [path.resolve('dist/tool/src/cli.js'), ...args], {
         cwd: project, env, encoding: 'utf8', timeout: 30000, stdio: ['ignore', 'pipe', 'pipe'],
@@ -40,6 +40,7 @@ for (const scope of ['project', 'global']) {
       'skills/bdv-code-review/SKILL.md',
       ...[...skill.resources.keys()].map(resource => `skills/bdv-code-review/${resource}`),
       'agents/bdv-reviewer.md',
+      'agents/bdv-review-refuter.md',
     ];
     const manifest = JSON.parse(await readFile(manifestPath, 'utf8'));
     assert.equal(manifest.target, target);
@@ -56,7 +57,8 @@ for (const scope of ['project', 'global']) {
     assert.ok(installedReviewer.endsWith(reviewer.body));
     const reviewerMetadata = parse(installedReviewer.split('---')[1]!);
     assert.equal(reviewerMetadata.name, 'bdv-reviewer');
-    assert.deepEqual(reviewerMetadata.tools, ['Read', 'Glob', 'Grep']);
+    assert.equal(reviewerMetadata.tools, undefined);
+    assert.equal(parse((await readFile(path.join(target, 'agents/bdv-review-refuter.md'), 'utf8')).split('---')[1]!).tools, undefined);
     for (const other of ['.agents', '.opencode', '.codex']) {
       await assert.rejects(access(path.join(base, other)), { code: 'ENOENT' });
     }
@@ -72,7 +74,7 @@ for (const scope of ['project', 'global']) {
 
     const unrelated = path.join(target, 'keep.txt');
     await writeFile(unrelated, 'user-owned content\n');
-    run('uninstall', ...destination, ...selection, '--yes');
+    run('uninstall', ...destination, ...selection, '--only', 'agent/bdv-reviewer', '--only', 'agent/bdv-review-refuter', '--yes');
     for (const file of files) await assert.rejects(access(path.join(target, file)), { code: 'ENOENT' });
     assert.equal(await readFile(unrelated, 'utf8'), 'user-owned content\n');
   });

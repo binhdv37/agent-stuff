@@ -44,7 +44,7 @@ export const definitionSchema = z.discriminatedUnion('kind', [
       delegation: field(decision.default('deny'), 'enforcement', 'Permission to invoke helpers; allow requires explicit delegation_targets.'),
       delegation_targets: field(z.array(z.string().regex(/^agent\/[a-z0-9]+(-[a-z0-9]+)*$/)).default([]), 'enforcement', 'Allowed agent/id references. Each target must exist, be delegated, deny workspace writes, shell, and delegation, and have no write_paths.'),
       write_paths: field(z.array(relativePath).default([]), 'enforcement', 'Project-relative allow-exception patterns for workspace_write. Must stay within the project, retain their scope, and be empty when workspace_write is allow.'),
-    }), 'enforcement', 'Execution permissions, separate from instructions. allow permits an action; ask requires prior approval; deny forbids it. Omitted permission decisions default to deny; policy itself is required.'),
+    }).optional(), 'enforcement', 'Optional execution permissions, separate from instructions. Omit policy to leave permissions to the harness and environment; adapters emit no permission overrides. When policy is present, omitted decisions default to deny. allow permits an action; ask requires prior approval; deny forbids it.'),
   }),
   z.strictObject({ ...common,
     kind: field(z.literal('command'), 'structure', 'Definition kind; must match its catalog directory.'),

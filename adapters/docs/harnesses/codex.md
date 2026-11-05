@@ -2,8 +2,8 @@
 
 Target: local CLI/IDE, `.agents/skills`, global/project; không suy sang cloud/hosted.
 Docs đọc **2026-09-30**, không pin release. Binary lúc author ban đầu: chưa ghi nhận.
-Adapter `codex`, revision 3; code `adapters/codex/index.ts`. Revision 3 nhận core
-contract 4 và `install_with` do installer xử lý, không đổi native mapping hoặc đọc
+Adapter `codex`, revision 4; code `adapters/codex/index.ts`. Revision 4 nhận core
+contract 5 và `install_with` do installer xử lý, agent vẫn unsupported, không đổi native mapping hoặc đọc
 lại docs native. Quy tắc native giữ từ
 revision 1; revision 2 chỉ refactor/diagnostic, không có lượt đọc docs mới.
 

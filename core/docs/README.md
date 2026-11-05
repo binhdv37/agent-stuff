@@ -1,6 +1,6 @@
 # Public contract core
 
-Contract API hiện tại: **4**. Format YAML hiện tại: **schema_version: 1**.
+Contract API hiện tại: **5**. Format YAML hiện tại: **schema_version: 1**.
 Hai phiên bản độc lập với revision adapter. Schema, loader, kiểm tra đường dẫn
 và dependency selection thuộc core; core không import tool hoặc adapter.
 Module chạy được chỉ với Node.js 22+, yaml và zod. Bắt đầu từ
@@ -37,6 +37,10 @@ const catalog = await loadCatalog('/absolute/path/to/core');
 
 Type public: `CoreContract`, `CoreSchema`, `KindContract`, `StuffKind`, `FieldCategory`,
 `FieldMeaning`, `Definition`, `Asset`, `Selection`, `Catalog`, `DocsTopic`, `CoreErrorCode`.
+Agent `Definition.policy` có thể không có: consumer phải phân biệt với policy
+rỗng (các quyết định default deny). Không có policy nghĩa core không áp đặt quyền;
+adapter không sinh permission overrides, quyền thực tế do harness/môi trường.
+
 Asset gồm `key`, `definition`, `body`, `resources`. Command có body rỗng;
 resources là Map đường dẫn tương đối → Buffer, giữ nguyên byte.
 
@@ -93,3 +97,6 @@ companions, `resolveSelection` vẫn trả các quan hệ trực tiếp từ nh�
 `unsupported` chặn yêu cầu bắt buộc không bảo toàn được. Không hiểu field hành vi
 thì chặn, không âm thầm bỏ. Native mapping thuộc adapter, không thuộc schema core.
 Mapping support và bằng chứng runtime vẫn là hai thông tin khác nhau.
+
+Version 5 cho phép bỏ agent policy mà không áp dụng deny defaults. Policy được
+khai báo giữ nguyên semantics; helper thiếu policy không thỏa restricted delegation.

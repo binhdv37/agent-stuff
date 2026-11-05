@@ -10,7 +10,7 @@ import { getAdapter } from '../adapters/index.js';
 
 test('migration preserves baseline content except documented core revisions', async () => {
   const catalog = await loadCatalog(path.join('.', 'core'));
-  assert.equal(catalog.size, 12);
+  assert.equal(catalog.size, 13);
   const retired = new Set(['skill/bdv-api-handoff', 'skill/bdv-brainstorm-first',
     'skill/bdv-change-report', 'skill/bdv-explain-code']);
   for (const key of [...retired, 'command/bdv-change-report', 'command/bdv-explain-code',

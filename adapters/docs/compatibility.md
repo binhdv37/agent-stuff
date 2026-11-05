@@ -1,16 +1,16 @@
 # Tương thích adapter
 
-Trạng thái dưới đây là implementation hiện tại: OpenCode/Codex revision **3**,
-Claude Code revision **4**, core contract **4**, YAML schema **1**. Supported mapping không đồng nghĩa workflow đã
+Trạng thái dưới đây là implementation hiện tại: OpenCode/Codex revision **4**,
+Claude Code revision **5**, core contract **5**, YAML schema **1**. Supported mapping không đồng nghĩa workflow đã
 verified; kết quả từng stuff nằm ở [verification](../../verification/README.md).
 
 ## Hỗ trợ
 
 | Harness | Skills | Commands | Agents |
 |---|---|---|---|
-| OpenCode V1 | Skills/resources; explicit activation limited | Command riêng inline skill | Primary và helper delegated với policy được mapping |
+| OpenCode V1 | Skills/resources; explicit activation limited | Command riêng inline skill | Primary và delegated, không policy hoặc policy được mapping |
 | Codex | Skills/resources, UI metadata, invocation policy | Dùng skill tương ứng; command riêng unsupported | Unsupported |
-| Claude Code | Skills/resources, slash entry, invocation policy | Dùng skill slash command; command riêng unsupported | Delegated chỉ đọc với tool allowlist; primary và policy khác unsupported |
+| Claude Code | Skills/resources, slash entry, invocation policy | Dùng skill slash command; command riêng unsupported | Delegated không policy hoặc policy chỉ đọc được mapping; primary và policy khác unsupported |
 
 Unsupported ở đây phản ánh adapter, không khẳng định harness thiếu capability.
 `install_with` được installer xử lý trước render và có thể bị user bỏ chọn; không
@@ -30,11 +30,12 @@ không sửa shared config. Xem [CLI](../../tool/README.md) cho lifecycle/confli
 
 ## Agent policy OpenCode
 
-V1 dùng singular `permission`, catch-all deny trước exceptions:
+Khi khai báo policy, V1 dùng singular `permission`, catch-all deny trước exceptions:
 
 - `solution-architect`: cấm ghi và shell; cho đọc workspace và hỏi user.
-- `bdv-reviewer`: delegated chỉ đọc; edit/bash/task/question deny.
-- `bdv-implementer`: delegated có quyền đọc/edit/bash; task/question deny.
+- `bdv-reviewer`, `bdv-review-refuter`, `bdv-implementer`: delegated không policy;
+  không sinh permission overrides, quyền do harness/môi trường. Hướng dẫn reviewer
+  không sửa file là hành vi, không phải enforcement.
 
 `experimental-plan` và `bdv-plan-reviewer` đã retire khỏi catalog. Policy giới hạn
 model delegation, không cấm user gọi helper trực tiếp.
@@ -44,14 +45,17 @@ phiên model đầy đủ chứng minh tạo plan và từ chối ghi ngoài pla
 
 ## Agent policy Claude Code
 
-Revision 3 render delegated agent thành `.claude/agents/<id>.md` ở project hoặc
-`~/.claude/agents/<id>.md` ở global, dùng `tools: [Read, Glob, Grep]` làm allowlist.
-Chỉ hỗ trợ workspace_read allow; workspace_write, shell, questions và delegation
-deny; không có write_paths, delegation_targets hoặc agent resources. Các tổ hợp
-khác bị chặn, không đổi role hay dùng prompt thay enforcement.
+Revision 5 render delegated agent thành `.claude/agents/<id>.md` ở project hoặc
+`~/.claude/agents/<id>.md` ở global. Agent không policy không có tools allowlist,
+disallowedTools hoặc permissionMode; quyền/tools theo harness và môi trường.
+Với policy tường minh, chỉ hỗ trợ workspace_read allow; workspace_write, shell,
+questions và delegation deny, không write_paths/delegation_targets/resources.
+Subset này giữ `tools: [Read, Glob, Grep]`; tổ hợp khác vẫn bị chặn.
 
-Mapping dựa trên [native baseline](harnesses/claude-code.md), chưa có owner/runtime
-test cho output mới. Codex agent vẫn unsupported trong adapter.
+Bỏ policy không bảo đảm read-only hay cho phép mọi tool. Policy rỗng vẫn deny mặc
+định và Claude Code chặn vì không cho đọc. Codex agent vẫn unsupported; skills
+đơn lẻ có thể render nhưng không chứng minh workflow có đủ helper.
+Mapping và installation checks không đồng nghĩa owner-tested workflow.
 
 ## Phạm vi bằng chứng
 

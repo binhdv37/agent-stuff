@@ -8,7 +8,7 @@ import { getContract, getDocs, loadCatalog, CoreError, definitionSchema, type Do
 
 test('public contract covers every schema field including nested policy, without extra fields', () => {
   const contract = getContract();
-  assert.equal(contract.contractVersion, 4);
+  assert.equal(contract.contractVersion, 5);
   assert.equal(contract.definitionSchemaVersion, 1);
   assert.doesNotThrow(() => JSON.stringify(contract));
   for (const validator of definitionSchema.options) {
@@ -16,7 +16,7 @@ test('public contract covers every schema field including nested policy, without
     const expected = Object.keys(validator.shape);
     if (kind === 'agent') {
       const agent = definitionSchema.options.find(s => s.shape.kind.value === 'agent')!;
-      if ('policy' in agent.shape) expected.push(...Object.keys(agent.shape.policy.shape).map(key => `policy.${key}`));
+      if ('policy' in agent.shape) expected.push(...Object.keys(agent.shape.policy.unwrap().shape).map(key => `policy.${key}`));
     }
     assert.deepEqual(Object.keys(contract.kinds[kind].fields).sort(), expected.sort());
     for (const meaning of Object.values(contract.kinds[kind].fields)) assert.ok(meaning.description.trim());
@@ -28,6 +28,8 @@ test('public contract covers every schema field including nested policy, without
   assert.equal(skill.properties!.activation!['x-core-category'], 'behavior');
   assert.ok(!skill.required!.includes('activation'));
   const policy = contract.kinds.agent.schema.properties!.policy!;
+  assert.ok(!contract.kinds.agent.schema.required!.includes('policy'));
+  assert.equal(Object.hasOwn(policy, 'default'), false);
   assert.equal(policy.additionalProperties, false);
   assert.equal(policy.properties!.workspace_write!.default, 'deny');
   assert.equal(policy.properties!.workspace_write!.description, contract.kinds.agent.fields['policy.workspace_write']!.description);
@@ -103,8 +105,8 @@ test('compiled core runs independently with only its own files and declared depe
   await symlink(path.resolve('node_modules'), path.join(directory, 'node_modules'));
   const api = await import(pathToFileURL(path.join(directory, 'library/src/index.js')).href);
   const catalog = await api.loadCatalog(path.join(directory, 'catalog'));
-  assert.equal(catalog.size, 12);
-  assert.equal(api.getContract().contractVersion, 4);
+  assert.equal(catalog.size, 13);
+  assert.equal(api.getContract().contractVersion, 5);
   assert.match(api.getDocs('concepts'), /i-agent/);
   assert.match(api.getDocs('format'), /definition.yaml/);
   assert.match(api.getDocs('api'), /Contract API/);

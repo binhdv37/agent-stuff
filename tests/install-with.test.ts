@@ -35,10 +35,11 @@ test('install_with validates references and resolves directed transitive cycles 
   await writeFile(helperFile, stringify({ ...parse(await readFile(helperFile, 'utf8')), install_with: ['skill/bdv-implement'] }));
   const catalog = await loadCatalog(path.join(root, 'core'));
   const selection = resolveSelection(catalog, ['skill/bdv-implement']);
-  assert.deepEqual(selection.assets.map(a => a.key), ['skill/bdv-implement', 'skill/bdv-code-review', 'agent/bdv-reviewer']);
+  assert.deepEqual(selection.assets.map(a => a.key), ['skill/bdv-implement', 'skill/bdv-code-review', 'agent/bdv-reviewer', 'agent/bdv-review-refuter']);
   assert.deepEqual(selection.companions, [
     { key: 'skill/bdv-code-review', from: ['skill/bdv-implement'] },
     { key: 'agent/bdv-reviewer', from: ['skill/bdv-code-review', 'skill/bdv-implement'] },
+    { key: 'agent/bdv-review-refuter', from: ['skill/bdv-code-review'] },
   ]);
   assert.deepEqual(selectAssets(catalog, ['skill/bdv-implement'], false).map(a => a.key), ['skill/bdv-implement']);
   const original = await loadCatalog('core');
@@ -146,7 +147,7 @@ test('retired planning agents leave the catalog and are removed only by a confir
 test('unsupported companions are visible and partial builds require an explicit choice', async t => {
   const root = await temporary(t);
   const run = (...args: string[]) => spawnSync(process.execPath, [path.resolve('dist/tool/src/cli.js'), ...args], { encoding: 'utf8' });
-  for (const agent of ['codex', 'claude-code']) {
+  for (const agent of ['codex']) {
     const args = ['build', '--agent', agent, '--source', '.', '--only', 'skill/bdv-implement', '--out', path.join(root, agent), '--dry-run'];
     const blocked = run(...args);
     assert.equal(blocked.status, 1);

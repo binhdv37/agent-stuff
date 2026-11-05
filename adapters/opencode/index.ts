@@ -4,7 +4,7 @@ import { defineAdapter, compatibility, issue } from '../runtime.js';
 import { description, markdown } from '../render.js';
 
 export const opencode = defineAdapter({
-  id: 'opencode', version: 3, supportedContractVersions: [4], directories: { global: '.config/opencode', project: '.opencode' },
+  id: 'opencode', version: 4, supportedContractVersions: [5], directories: { global: '.config/opencode', project: '.opencode' },
   mappedFields: {
     skill: ['schema_version', 'kind', 'id', 'description', 'instructions', 'resources', 'activation'],
     command: ['schema_version', 'kind', 'id', 'description', 'workflow'],
@@ -17,6 +17,7 @@ export const opencode = defineAdapter({
     const issues = [];
     if (d.kind === 'agent') {
       if (asset.resources.size) issues.push(issue('resources', 'unsupported', 'Agent resources are not mapped yet.', 'Supporting files would be missing from this agent installation.'));
+      if (!d.policy) return compatibility(asset, 'Native role with harness-managed permissions.', issues);
       if (d.policy.workspace_write !== 'allow' && d.policy.shell !== 'deny') {
         issues.push(issue('policy.shell', 'unsupported', 'Restricted writes require shell access to be denied.', 'Shell access could bypass workspace_write/write_paths restrictions.'));
       }
@@ -25,7 +26,7 @@ export const opencode = defineAdapter({
       for (const key of d.policy.delegation_targets) {
         const target = catalog.get(key);
         if (!target || target.definition.kind !== 'agent' || target.definition.role !== 'delegated' ||
-            target.definition.policy.workspace_write !== 'deny' || target.definition.policy.write_paths.length ||
+            !target.definition.policy || target.definition.policy.workspace_write !== 'deny' || target.definition.policy.write_paths.length ||
             target.definition.policy.shell !== 'deny' || target.definition.policy.delegation !== 'deny') {
           issues.push(issue('policy.delegation_targets', 'unsupported', `Delegate ${key} must be a read-only agent without shell or delegation.`, 'Unsafe or missing helper targets block rendering.'));
         }
@@ -59,6 +60,8 @@ export const opencode = defineAdapter({
       return [{ asset: asset.key, path: `commands/${d.id}.md`, content: markdown({ description: d.description }, wrapper + workflow.body) }];
     }
     if (d.kind === 'agent') {
+      if (!d.policy) return [{ asset: asset.key, path: `agents/${d.id}.md`,
+        content: markdown({ description: d.description, mode: d.role === 'primary' ? 'primary' : 'subagent' }, asset.body) }];
       const edit = d.policy.write_paths.length
         ? { '*': d.policy.workspace_write, ...Object.fromEntries(d.policy.write_paths.map(item => [item, 'allow'])) }
         : d.policy.workspace_write;

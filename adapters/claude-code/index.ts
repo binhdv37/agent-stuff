@@ -1,7 +1,7 @@
 import { defineAdapter, compatibility, issue } from '../runtime.js';
 import { description, markdown, skillFiles } from '../render.js';
 export const claudeCode = defineAdapter({
-  id: 'claude-code', version: 4, supportedContractVersions: [4], directories: { global: '.claude', project: '.claude' },
+  id: 'claude-code', version: 5, supportedContractVersions: [5], directories: { global: '.claude', project: '.claude' },
   mappedFields: {
     skill: ['schema_version', 'kind', 'id', 'description', 'instructions', 'resources',
       'activation', 'argument_hint'],
@@ -18,6 +18,7 @@ export const claudeCode = defineAdapter({
         'A primary agent will not be installed as a subagent.'));
       if (asset.resources.size) issues.push(issue('resources', 'unsupported',
         'Agent resources are not mapped yet.', 'Supporting files would be missing from this agent installation.'));
+      if (!d.policy) return compatibility(asset, 'Native delegated agent with harness-managed permissions.', issues);
       if (d.policy.workspace_read !== 'allow') issues.push(issue('policy.workspace_read', 'unsupported',
         'The delegated-agent mapping requires workspace_read: allow.',
         'The Read/Glob/Grep tool allowlist does not preserve denied or ask-on-read access.'));
@@ -43,7 +44,7 @@ export const claudeCode = defineAdapter({
     if (d.kind === 'agent') return [{
       asset: asset.key,
       path: `agents/${d.id}.md`,
-      content: markdown({ name: d.id, description: d.description, tools: ['Read', 'Glob', 'Grep'] }, asset.body),
+      content: markdown({ name: d.id, description: d.description, ...(d.policy ? { tools: ['Read', 'Glob', 'Grep'] } : {}) }, asset.body),
     }];
     if (d.kind !== 'skill') throw new Error(`Unsupported kind: ${d.kind}`);
     return skillFiles(asset, { name: d.id, description: description(asset),

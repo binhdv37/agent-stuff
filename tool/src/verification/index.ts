@@ -40,7 +40,7 @@ function installedOutput(catalog: Map<string, Asset>, key: string, harness: Adap
     closure.set(key, asset);
     if (asset.definition.kind === 'command') visit(asset.definition.workflow);
     if (asset.definition.kind === 'agent') {
-      for (const target of asset.definition.policy.delegation_targets) visit(target);
+      for (const target of asset.definition.policy?.delegation_targets ?? []) visit(target);
     }
   }
   visit(key);

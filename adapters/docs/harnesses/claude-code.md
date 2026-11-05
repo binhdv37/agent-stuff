@@ -1,11 +1,11 @@
 # Claude Code: native baseline
 
 Target: local `.claude/skills` và `.claude/agents`, global/project. Adapter
-`claude-code`, revision **4**; code `adapters/claude-code/index.ts`. Revision 4 nhận
-core contract 4 và `install_with` do installer xử lý; native mapping không đổi,
-không có lượt đọc docs native mới. Skills giữ
-baseline **2026-09-30**; subagent docs đọc **2026-10-22**, không pin release.
-Máy phát triển chưa có Claude Code binary; output mới chưa được owner/runtime test.
+`claude-code`, revision **5**; code `adapters/claude-code/index.ts`. Nhận
+core contract 5, YAML schema 1. Revision 5 thêm delegated agent không policy;
+subset policy chỉ đọc từ revision 3 được giữ nguyên. Skills giữ baseline
+**2026-09-30**; subagent docs đọc lại **2026-11-05**, không pin release.
+Output mới chưa được owner workflow test.
 
 ## Mapping đang dùng
 
@@ -22,14 +22,17 @@ Nguồn: [Skills — invocation, arguments, command equivalence](https://code.cl
 Tests: `tests/core-adapter.test.ts`, `tests/lifecycle.test.ts`,
 `tests/adapter-contract.test.ts`. Runtime: [compatibility](../compatibility.md).
 
-### Delegated agents (revision 3)
+### Delegated agents
 
 - Project `.claude/agents/<id>.md`, global `~/.claude/agents/<id>.md`.
-  Frontmatter có `name`, `description`, `tools`; body giữ nguyên core instructions.
-- `tools: [Read, Glob, Grep]` là subagent tool allowlist, khác skill `allowed-tools`.
+  Frontmatter có `name`, `description`; body giữ nguyên core instructions.
+  Khi không policy, bỏ `tools`, `disallowedTools`, `permissionMode`: native mặc
+  định kế thừa tools và permission mode theo môi trường/parent. Không cam kết
+  bộ quyền giống nhau giữa các phiên.
+- Với policy chỉ đọc, `tools: [Read, Glob, Grep]` là subagent tool allowlist, khác skill `allowed-tools`.
   Không inherit Bash, write/edit, Agent, AskUserQuestion hay MCP tools; không bật
   memory vì memory có thể tự thêm quyền ghi.
-- Chỉ map delegated role với workspace_read allow và workspace_write/shell/
+- Khi có policy, chỉ map delegated role với workspace_read allow và workspace_write/shell/
   questions/delegation deny; write_paths/delegation_targets phải rỗng. Agent resources,
   primary role và policy khác bị chặn. Không ghi shared settings, không set model
   hoặc permissionMode, không thay enforcement bằng instructions.
@@ -46,7 +49,7 @@ Nguồn: [Subagent files và scopes](https://code.claude.com/docs/en/sub-agents#
 
 Những capability đã research dưới đây **chưa được adapter implement**:
 
-- [Subagents](https://code.claude.com/docs/en/sub-agents): primary role, policy khác
+- [Subagents](https://code.claude.com/docs/en/sub-agents): primary role, policy tường minh khác
   read-only subset và agent resources chưa mapping. Delegation restrictions và
   permissionMode khác giữa main/subagent; không suy rộng subset đã hỗ trợ.
 - [Permissions](https://code.claude.com/docs/en/permissions): deny → ask → allow;

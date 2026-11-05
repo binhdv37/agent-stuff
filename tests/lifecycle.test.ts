@@ -149,7 +149,7 @@ test('OpenCode maps restrictive agent policy without alternate write paths', asy
   const original = catalog.get('agent/solution-architect')!;
   const asset = structuredClone(original);
   if (asset.definition.kind !== 'agent') throw new Error('Expected agent');
-  asset.definition.policy.shell = 'deny';
+  asset.definition.policy!.shell = 'deny';
   const adapter = getAdapter('opencode');
   assert.equal(adapter.check(asset, catalog).status, 'supported');
   const frontmatter = parse(adapter.render(asset, catalog)[0]!.content.toString().split('---')[1]!);

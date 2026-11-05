@@ -1,0 +1,6 @@
+schema_version: 1
+kind: agent
+id: bdv-review-refuter
+description: Verify merged code-review findings against real code, seeking evidence to refute them and reporting a verdict per finding.
+role: delegated
+instructions: instructions.md

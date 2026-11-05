@@ -57,6 +57,7 @@ export async function loadCatalogRoot(coreRoot: string): Promise<Map<string, Ass
     }
     if (asset.definition.kind === 'agent') {
       const { policy } = asset.definition;
+      if (!policy) continue;
       if (policy.write_paths.length && policy.workspace_write === 'allow') {
         throw new Error(`${asset.key}: scoped write_paths cannot accompany unrestricted workspace_write`);
       }
@@ -72,7 +73,7 @@ export async function loadCatalogRoot(coreRoot: string): Promise<Map<string, Ass
           throw new Error(`${asset.key}: missing delegated agent ${target}`);
         }
         const restricted = delegate.definition.policy;
-        if (restricted.workspace_write !== 'deny' || restricted.write_paths.length ||
+        if (!restricted || restricted.workspace_write !== 'deny' || restricted.write_paths.length ||
             restricted.shell !== 'deny' || restricted.delegation !== 'deny') {
           throw new Error(`${asset.key}: delegate ${target} must be read-only without shell or further delegation`);
         }

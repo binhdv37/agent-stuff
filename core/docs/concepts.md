@@ -52,8 +52,10 @@ The `role` describes how the agent participates:
 - `primary`: the main assistant the user works with directly.
 - `delegated`: a helper invoked by another agent for a task.
 
-Instructions define expertise, approach, and working style. The execution `policy`
-defines permissions. Describing an agent as "read-only" does not deny write access;
+Instructions define expertise, approach, and working style. An optional execution `policy`
+defines permissions. Without it, core imposes no execution permissions; the harness
+and environment determine access. A present policy retains deny defaults even
+when empty. Describing an agent as "read-only" does not deny write access;
 that restriction must be declared in the execution policy and enforced. The role is
 part of the agent's declared behavior, not merely a display label.
 

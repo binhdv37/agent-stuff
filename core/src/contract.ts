@@ -29,6 +29,7 @@ const rules = [
   'Relative paths must be non-empty and normalized: no absolute paths, backslashes, colons, NUL, or empty, dot, or dot-dot segments. Instructions and resources must exist without symlinks.',
   'Resources must be unique, instructions non-empty, kind/id consistent with directories, and the catalog non-empty. Workflow and delegation references must resolve to the correct kinds.',
   'Non-empty write_paths cannot accompany workspace_write: allow. delegation_targets must be empty unless delegation is allow; allow requires at least one delegated target with workspace_write, shell, and delegation denied and no write_paths.',
+  'Omitted agent policy leaves permissions to the harness and environment; adapters emit no permission overrides. A present policy retains deny defaults, including an empty policy. A delegate without policy does not satisfy restricted delegation_targets.',
   'Execution policies require enforcement. Shell access that bypasses write restrictions cannot satisfy the policy; enforcement feasibility is outside YAML validation.',
   'Categories describe meaning: structure is format/identity; metadata is display-only; content is instructions/descriptions/resources; behavior controls use; enforcement requires permissions. A category alone does not permit dropping a field.',
   'Unrecognized behavioral fields or unpreserved mandatory content/permissions block use. Other interpretation limits, including display-only metadata omissions, must be disclosed. Prompt instructions cannot replace permissions.',
@@ -61,5 +62,5 @@ export function getContract(): CoreContract {
       fields: fieldMeanings(jsonSchema),
     };
   }
-  return { contractVersion: 4, definitionSchemaVersion: 1, kinds, rules: [...rules] };
+  return { contractVersion: 5, definitionSchemaVersion: 1, kinds, rules: [...rules] };
 }

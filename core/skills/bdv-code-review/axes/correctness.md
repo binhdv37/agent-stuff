@@ -26,7 +26,7 @@ meaning. Any of these is **Critical** — the fix is to stop and correct the
 spec, not to keep the workaround.
 
 ## Verify the verification
-- Request relevant build/test runs from the orchestrator; inspect actual results. Never assume green or claim to run them yourself.
+- Re-run the build and tests yourself; report actual results. Never assume green.
 - Does the author's verification story hold up (what was run, manual testing, before/after)?
 
 ## Verdict standard

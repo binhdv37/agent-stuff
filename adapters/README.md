@@ -29,12 +29,14 @@ field có thể thuộc dependency, như workflow.resources.
 - `unsupported`: mất yêu cầu bắt buộc; render bị chặn.
 
 `defineAdapter` guard cả check/render, kể cả gọi render trực tiếp. OpenCode/Codex
-revision 3 và Claude Code revision 4 hiểu core contract 4, definition schema 1 và
+revision 4 và Claude Code revision 5 hiểu core contract 5, definition schema 1 và
 vocabulary kind/field đã pin. `install_with` do installer xử lý, không render vào
 native config hoặc cấp quyền. Mismatch báo
 AdapterContractError với expected/actual. Unknown field bị chặn; field có mặt nhưng
 chưa mapping: metadata có thể limited, content/behavior/enforcement unsupported.
-Optional không có nghĩa được phép bỏ giá trị đã khai báo.
+Agent không có policy được OpenCode/Claude Code render không kèm permission
+overrides; quyền do harness/môi trường. Policy đã khai báo vẫn bắt buộc bảo toàn.
+Codex agent vẫn unsupported. Optional không có nghĩa được phép bỏ giá trị đã khai báo.
 
 AdapterImplementation khai báo mappedFields theo kind; native check xử lý thêm tổ
 hợp field. readContract tùy chọn cho consumer/tests cung cấp contract. Guard không
