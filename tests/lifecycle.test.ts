@@ -154,9 +154,9 @@ test('OpenCode maps restrictive agent policy without alternate write paths', asy
   assert.equal(adapter.check(asset, catalog).status, 'supported');
   const frontmatter = parse(adapter.render(asset, catalog)[0]!.content.toString().split('---')[1]!);
   assert.equal(frontmatter.mode, 'primary');
-  assert.equal(frontmatter.permission['*'], 'deny');
-  assert.equal(frontmatter.permission.edit, 'deny');
-  assert.equal(frontmatter.permission.bash, 'deny');
-  assert.equal(frontmatter.permission.task, 'deny');
-  assert.equal(frontmatter.permission.read, 'allow');
+  assert.equal(frontmatter.permission, undefined);
+  for (const [action, effect] of [['*', 'deny'], ['edit', 'deny'], ['shell', 'deny'], ['subagent', 'deny'], ['read', 'allow']]) {
+    assert.ok(frontmatter.permissions.some((rule: { action: string; resource: string; effect: string }) =>
+      rule.action === action && rule.resource === '*' && rule.effect === effect));
+  }
 });

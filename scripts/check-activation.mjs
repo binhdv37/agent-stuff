@@ -9,6 +9,7 @@ import { parseArgs } from 'node:util';
 import { parse } from 'yaml';
 import { loadCatalog } from '../dist/core/src/index.js';
 import { getAdapter } from '../dist/adapters/index.js';
+import { openCodeEnvironment, openCodeVersion, startOpenCode } from '../dist/tool/src/verification/opencode.js';
 import { targetContext, planInstall, applyInstall } from '../dist/tool/src/installation/index.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -130,8 +131,7 @@ async function prepare(harness, scope, activation) {
     for (const key of Object.keys(env)) {
       if (/^(OPENCODE_|CODEX_|CLAUDE_)/.test(key) && !retainedKeys.has(key)) delete env[key];
     }
-    env.OPENCODE_DISABLE_CLAUDE_CODE = '1';
-    env.OPENCODE_DISABLE_EXTERNAL_SKILLS = 'true';
+    if (harness === 'opencode') Object.assign(env, openCodeEnvironment(home, project, env));
     await mkdir(env.CODEX_HOME, { recursive: true });
     if (values['run-models'] && values['auth-file']) {
       const destination = harness === 'codex' ? path.join(env.CODEX_HOME, 'auth.json')
@@ -144,7 +144,10 @@ async function prepare(harness, scope, activation) {
     if (harness === 'opencode') {
       // No model shell, edits, network tools, or delegation; only skill loading.
       await writeFile(path.join(project, 'opencode.json'), JSON.stringify({
-        permission: { '*': 'deny', skill: 'allow' },
+        permissions: [
+          { action: '*', resource: '*', effect: 'deny' },
+          { action: 'skill', resource: '*', effect: 'allow' },
+        ],
         ...(values.model ? { model: values.model } : {}),
       }));
     }
@@ -173,11 +176,11 @@ async function inspect(harness, binary, context) {
     } finally { server.close(); }
   }
   if (harness === 'opencode') {
-    const result = await command(binary, ['--pure', 'debug', 'skill'], context.project, context.env);
-    if (result.code !== 0) throw new Error(failure(result));
-    const skills = JSON.parse(result.stdout);
-    const skill = skills.find(entry => entry.name === id);
-    return { discovered: !!skill, bodyPresent: !!skill?.content?.includes(context.marker) };
+    context.server = await startOpenCode(binary, context.project, context.env, timeout);
+    const skills = await context.server.waitFor('skill.list', items => items.some(entry => entry.id === id));
+    const skill = skills.find(entry => entry.id === id);
+    return { discovered: !!skill, bodyPresent: !!skill?.content?.includes(context.marker),
+      autoinvoke: skill?.autoinvoke ?? true };
   }
   return { discovered: null, reason: 'No independent discovery API used; requires model run.' };
 }
@@ -193,11 +196,11 @@ async function modelCase(harness, binary, context, explicit) {
       '--tools', 'Skill', '--allowedTools', 'Skill', '--disallowedTools', 'mcp__*', '--max-turns', '5',
       ...(values.model ? ['--model', values.model] : []), prompt];
   } else {
-    // V1 does not expose a native manual-only flag; explicitly request the skill tool.
+    // The explicit probe requests loading by ID; hidden skills remain loadable in V2.
     prompt = explicit ? `The user explicitly invokes the skill ${id}. Load it using the skill tool and follow it.` : implicitPrompt;
-    args = ['--pure', '--print-logs', 'run', '--format', 'json', ...(values.model ? ['--model', values.model] : []), prompt];
+    args = ['run', '--server', context.server.url, '--format', 'json', '--archived', ...(values.model ? ['--model', values.model] : []), prompt];
   }
-  const result = await command(binary, args, context.project, context.env);
+  const result = await command(binary, args, context.project, context.server?.env ?? context.env);
   const events = jsonLines(result.stdout);
   const errorEvent = events.find(event => event.type === 'error' || event.type === 'turn.failed' || event.is_error === true ||
     (event.type === 'result' && event.subtype && event.subtype !== 'success'));
@@ -227,9 +230,15 @@ for (const harness of harnesses) {
   const binary = values.binary ?? (harness === 'claude-code' ? 'claude' : harness);
   let version;
   try {
-    const result = await command(binary, ['--version'], root, process.env);
-    if (result.code !== 0) throw new Error(failure(result));
-    version = result.stdout.trim();
+    if (harness === 'opencode') {
+      const temporary = await mkdtemp(path.join(tmpdir(), 'agent-stuff-opencode-version-'));
+      try { version = await openCodeVersion(binary, temporary, openCodeEnvironment(temporary, temporary), timeout); }
+      finally { await rm(temporary, { recursive: true, force: true }); }
+    } else {
+      const result = await command(binary, ['--version'], root, process.env);
+      if (result.code !== 0) throw new Error(failure(result));
+      version = result.stdout.trim();
+    }
   } catch (error) {
     report.results.push({ harness, skipped: true, reason: error.code === 'ENOENT' ? 'binary-unavailable' : error.message });
     continue;
@@ -245,6 +254,7 @@ for (const harness of harnesses) {
         row.compatibility = context.compatibility.status;
         const frontmatter = parse((await readFile(context.skillPath, 'utf8')).split('---')[1]);
         row.rendered = { explicitGuard: frontmatter.description.includes('Do not invoke automatically.'),
+          ...(harness === 'opencode' ? { autoinvoke: frontmatter.metadata?.['opencode/autoinvoke'] ?? true } : {}),
           ...(harness === 'claude-code' ? { disableModelInvocation: frontmatter['disable-model-invocation'] } : {}),
           ...(harness === 'codex' ? { policy: parse(context.outputs.find(f => f.path.endsWith('openai.yaml')).content.toString()).policy } : {}),
         };
@@ -267,7 +277,12 @@ for (const harness of harnesses) {
             : !row.implicit.completed ? 'inconclusive' : row.implicit.markerObserved ? 'positive-control-observed' : 'positive-control-not-observed';
         }
       } catch (error) { row.failure = error.code ?? error.message; }
-      finally { if (context) await rm(context.temporary, { recursive: true, force: true }); }
+      finally {
+        if (context) {
+          try { await context.server?.close(); }
+          finally { await rm(context.temporary, { recursive: true, force: true }); }
+        }
+      }
       report.results.push(row);
     }
   }

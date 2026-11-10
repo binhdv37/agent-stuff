@@ -28,8 +28,8 @@ field có thể thuộc dependency, như workflow.resources.
 - `limited`: khác biệt được công khai; consumer phải xin chấp nhận trước apply.
 - `unsupported`: mất yêu cầu bắt buộc; render bị chặn.
 
-`defineAdapter` guard cả check/render, kể cả gọi render trực tiếp. OpenCode/Codex
-revision 4 và Claude Code revision 5 hiểu core contract 5, definition schema 1 và
+`defineAdapter` guard cả check/render, kể cả gọi render trực tiếp. OpenCode/Claude Code
+revision 5 và Codex revision 4 hiểu core contract 5, definition schema 1 và
 vocabulary kind/field đã pin. `install_with` do installer xử lý, không render vào
 native config hoặc cấp quyền. Mismatch báo
 AdapterContractError với expected/actual. Unknown field bị chặn; field có mặt nhưng

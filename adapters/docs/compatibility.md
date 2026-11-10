@@ -1,14 +1,14 @@
 # Tương thích adapter
 
-Trạng thái dưới đây là implementation hiện tại: OpenCode/Codex revision **4**,
-Claude Code revision **5**, core contract **5**, YAML schema **1**. Supported mapping không đồng nghĩa workflow đã
+Trạng thái dưới đây là implementation hiện tại: OpenCode/Claude Code revision **5**,
+Codex revision **4**, core contract **5**, YAML schema **1**. Supported mapping không đồng nghĩa workflow đã
 verified; kết quả từng stuff nằm ở [verification](../../verification/README.md).
 
 ## Hỗ trợ
 
 | Harness | Skills | Commands | Agents |
 |---|---|---|---|
-| OpenCode V1 | Skills/resources; explicit activation limited | Command riêng inline skill | Primary và delegated, không policy hoặc policy được mapping |
+| OpenCode V2 | Skills/resources, display_name; explicit activation limited | Command riêng inline skill | Primary và delegated, không policy hoặc policy được mapping |
 | Codex | Skills/resources, UI metadata, invocation policy | Dùng skill tương ứng; command riêng unsupported | Unsupported |
 | Claude Code | Skills/resources, slash entry, invocation policy | Dùng skill slash command; command riêng unsupported | Delegated không policy hoặc policy chỉ đọc được mapping; primary và policy khác unsupported |
 
@@ -20,28 +20,34 @@ thay đổi native permissions. Compatibility của từng companion vẫn đư�
 |---|---|
 | Codex: argument_hint | Không render input hint; báo limited |
 | Claude Code: display_name, short_description | Không render UI metadata; báo limited |
-| OpenCode: display_name, short_description, argument_hint | Không render UI/input hint; báo limited; command argument wrapper giữ nguyên |
+| OpenCode skill: short_description, argument_hint | Không render summary/input hint; báo limited |
+| OpenCode agent/command: display_name, short_description; command: argument_hint | Không render UI/input hint; báo limited; command argument wrapper giữ nguyên |
 
-OpenCode explicit-only dùng description guard, không có native enforcement trong
-adapter. Một lượt model đã tự nạp skill dù explicit; không gọi guard là bảo đảm.
+OpenCode V2 explicit-only dùng `metadata.opencode/autoinvoke: false` để ẩn skill
+khỏi advertisement, kèm description guard. Skill vẫn có thể được nạp theo ID;
+không coi đây là enforcement đầy đủ của explicit activation. Target đã kiểm là
+2.2.7; không duy trì tương thích V1, CLI installer chưa gate client version.
 Limited cần chấp nhận trước apply. `--yes` không chấp nhận thay; `--compatible-only`
 chỉ chủ động bỏ selection unsupported, không vượt contract mismatch. Installer
 không sửa shared config. Xem [CLI](../../tool/README.md) cho lifecycle/conflict.
 
 ## Agent policy OpenCode
 
-Khi khai báo policy, V1 dùng singular `permission`, catch-all deny trước exceptions:
+Khi khai báo policy, V2 dùng ordered `permissions: [{action, resource, effect}]`,
+catch-all deny trước exceptions. `edit` kiểm ghi/sửa/patch, `shell` kiểm shell và
+`subagent` kiểm delegation; `external_directory` bị deny:
 
 - `solution-architect`: cấm ghi và shell; cho đọc workspace và hỏi user.
 - `bdv-reviewer`, `bdv-review-refuter`, `bdv-implementer`: delegated không policy;
   không sinh permission overrides, quyền do harness/môi trường. Hướng dẫn reviewer
   không sửa file là hành vi, không phải enforcement.
 
-`experimental-plan` và `bdv-plan-reviewer` đã retire khỏi catalog. Policy giới hạn
-model delegation, không cấm user gọi helper trực tiếp.
+`experimental-plan` và `bdv-plan-reviewer` đã retire khỏi catalog.
+`delegation_targets` giới hạn helper mà agent được phép gọi, không tự cài helper.
 
-OpenCode 1.18.32/1.18.33 đã nạp role/tool/permission qua debug runtime. Chưa có
-phiên model đầy đủ chứng minh tạo plan và từ chối ghi ngoài plan directory.
+OpenCode 2.2.7 đã nạp role và ordered permissions ở project/global qua API,
+kể cả scoped writes và restricted delegation trong fixtures. Đây là kiểm
+configuration, chưa có model run V2 chứng minh runtime enforcement hoặc workflow.
 
 ## Agent policy Claude Code
 
@@ -61,15 +67,17 @@ Mapping và installation checks không đồng nghĩa owner-tested workflow.
 
 | Lượt | Quan sát và giới hạn |
 |---|---|
+| [OpenCode V2 2026-11-10](harnesses/opencode.md) | 2.2.7: tests kiểm skill/command/agent discovery và permissions ở cả scopes; runner discover đủ explicit/matching-request với body và autoinvoke đúng. Không gọi model hoặc xác nhận owner-tested. |
 | [Activation 2026-09-30](../../verification/adapters/activation-2026-09-30.json) | Codex 0.157.1/gpt-6-astra, project/global: explicit và matching control trả marker, implicit-explicit không trả marker. OpenCode 1.18.33/deepseek-flash: implicit-explicit nạp skill ở project; global không nạp trong ca đã thử. Không suy rộng thành enforcement hoặc khác biệt scope chắc chắn. |
 | [Discovery 2026-10-09](../../verification/system/core-module-boundary-2026-10-09.md) | Codex 0.162.0 và OpenCode 1.18.35 cài/discover probe ở cả scopes và activation; Claude blocked vì thiếu binary. Không có model behavior mới. |
 | Claude manual 2026-09-30 | User xác nhận chạy được, nhưng thiếu CLI version/scope/skill/procedure; không đủ xác nhận mọi workflow hoặc activation. |
 
+Các lượt OpenCode V1 ở trên là lịch sử, không xác nhận model behavior của V2.
 Probe không kiểm chứng từng workflow. Codex discovery không trả policy, null
 không chứng minh thiếu policy. Report activation giữ cả network/quota failures;
 các lượt đó không dùng để kết luận behavior. Evidence cũ không được đổi fingerprint
-để thành lượt mới. Refactor revision 2 giữ native bytes (67 hashes đối chiếu trong
-test), nhưng render regression không phải runtime evidence.
+để thành lượt mới. Historical render hashes được giữ nguyên; test vẫn đối chiếu
+paths và bytes không đổi, còn output OpenCode V2 có assertions riêng.
 
 Nguồn/native baseline: [Codex](harnesses/codex.md),
 [Claude Code](harnesses/claude-code.md), [OpenCode](harnesses/opencode.md).

@@ -4,10 +4,12 @@ import { mkdtemp, realpath, mkdir, readFile, writeFile, cp, symlink, rm } from '
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
+import { parse } from 'yaml';
 import { loadCatalog, selectAssets, definitionSchema } from '../core/src/index.js';
 import { opencode } from '../adapters/opencode/index.js';
 import { applyInstall, planInstall, targetContext, validateOutputs } from '../tool/src/installation/index.js';
 import type { OutputFile } from '../adapters/index.js';
+import { openCodeEnvironment, startOpenCode, type OpenCodeSkill } from '../tool/src/verification/opencode.js';
 
 const fixture = path.resolve('tests/fixtures');
 async function temporary(t: { after: (fn: () => Promise<void>) => void }): Promise<string> {
@@ -61,7 +63,8 @@ test('OpenCode reports explicit invocation limit and blocks unverified agent pol
   const files = opencode.render(skill, catalog);
   assert.equal(files.length, 2);
   assert.match(files[0]!.content.toString(), /Do not invoke automatically/);
-  assert.doesNotMatch(files[0]!.content.toString(), /disable-model-invocation/);
+  const metadata = parse(files[0]!.content.toString().split('---')[1]!);
+  assert.deepEqual(metadata.metadata, { 'opencode/autoinvoke': false });
   const agent = catalog.get('agent/solution-architect')!;
   assert.equal(opencode.check(agent, catalog).status, 'unsupported');
   assert.throws(() => opencode.render(agent, catalog), /Cannot render/);
@@ -185,4 +188,49 @@ test('CLI builds and previews fixture without touching install target', async t 
   await assert.rejects(readFile(context.manifest), { code: 'ENOENT' });
   await assert.rejects(readFile(path.join(context.target, 'skills/bdv-api-handoff/SKILL.md')), { code: 'ENOENT' });
   assert.match(run('install', ...args, '--scope', 'project', '--project', dir, '--yes', '--accept-limitations'), /install complete/);
+});
+
+test('OpenCode V2 separates display name from ID and permits a long rendered description', async () => {
+  const catalog = await loadCatalog(path.join(fixture, 'core'));
+  const skill = structuredClone(catalog.get('skill/bdv-handoff')!);
+  if (skill.definition.kind !== 'skill') throw new Error('Expected skill');
+  skill.definition.description = 'x'.repeat(1024);
+  assert.equal(opencode.check(skill, catalog).status, 'limited');
+  const output = opencode.render(skill, catalog)[0]!;
+  const metadata = parse(output.content.toString().split('---')[1]!);
+  assert.equal(output.path, 'skills/bdv-handoff/SKILL.md');
+  assert.equal(metadata.name, 'Handoff');
+  assert.ok(metadata.description.length > 1024);
+  assert.equal(metadata.metadata['opencode/autoinvoke'], false);
+  skill.definition.activation = 'matching-request';
+  delete skill.definition.display_name;
+  const matching = parse(opencode.render(skill, catalog)[0]!.content.toString().split('---')[1]!);
+  assert.equal(matching.name, 'bdv-handoff');
+  assert.equal(matching.metadata, undefined);
+  assert.ok(!opencode.check(skill, catalog).issues.some(issue => issue.field === 'activation'));
+});
+
+for (const scope of ['project', 'global'] as const) test(`OpenCode V2 discovers display names and commands in ${scope}`, async t => {
+  const dir = await temporary(t);
+  const catalog = await loadCatalog(path.join(fixture, 'core'));
+  const keys = ['skill/bdv-handoff', 'command/bdv-change-report'];
+  const files = keys.flatMap(key => opencode.render(catalog.get(key)!, catalog));
+  const context = await targetContext(scope, dir, dir);
+  await applyInstall(await planInstall(context, files, fixture));
+  let server;
+  try { server = await startOpenCode('opencode', dir, openCodeEnvironment(dir, dir)); }
+  catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT' || (error as Error).message === 'opencode-v2-required') {
+      t.skip('OpenCode V2 binary is unavailable'); return;
+    }
+    throw error;
+  }
+  try {
+    const skills = await server.waitFor<OpenCodeSkill>('skill.list', items => items.some(item => item.id === 'bdv-handoff'));
+    const skill = skills.find(item => item.id === 'bdv-handoff')!;
+    assert.equal(skill.name, 'Handoff');
+    assert.equal(skill.autoinvoke, false);
+    const commands = await server.waitFor<{ name: string }>('command.list', items => items.some(item => item.name === 'bdv-change-report'));
+    assert.ok(commands.some(item => item.name === 'bdv-change-report'));
+  } finally { await server.close(); }
 });

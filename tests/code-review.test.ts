@@ -3,10 +3,10 @@ import assert from 'node:assert/strict';
 import { mkdtemp, realpath, rm, readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { execFileSync } from 'node:child_process';
 import { parse } from 'yaml';
 import { loadCatalog, selectAssets } from '../core/src/index.js';
 import { getAdapter } from '../adapters/index.js';
+import { openCodeEnvironment, startOpenCode, type OpenCodeAgent, type OpenCodeSkill } from '../tool/src/verification/opencode.js';
 import { applyInstall, planInstall, planUninstall, targetContext } from '../tool/src/installation/index.js';
 
 async function install(t: { after: (fn: () => Promise<void>) => void }, harness: 'opencode' | 'claude-code' = 'opencode', scope: 'project' | 'global' = 'project') {
@@ -38,8 +38,10 @@ for (const harness of ['opencode', 'claude-code'] as const) for (const scope of 
     const metadata = parse(agent.split('---')[1]!);
     assert.equal(harness === 'opencode' ? metadata.mode : metadata.name, harness === 'opencode' ? 'subagent' : 'bdv-reviewer');
     assert.equal(metadata.permission, undefined);
+    assert.equal(metadata.permissions, undefined);
     const refuter = await readFile(path.join(context.target, 'agents/bdv-review-refuter.md'), 'utf8');
     assert.equal(parse(refuter.split('---')[1]!).permission, undefined);
+    assert.equal(parse(refuter.split('---')[1]!).permissions, undefined);
     const files = selectAssets(catalog, [skill.key]).flatMap(asset => adapter.render(asset, catalog));
     assert.ok((await planInstall(context, files, '.')).changes.every(change => change.action === 'unchanged'));
     const updated = files.map(file => file.path.endsWith('agents/bdv-reviewer.md')
@@ -57,29 +59,29 @@ for (const harness of ['opencode', 'claude-code'] as const) for (const scope of 
   });
 }
 
-test('OpenCode discovers code review and uses environment tool defaults for its reviewer', async t => {
-  try { execFileSync('opencode', ['--version'], { stdio: 'ignore' }); }
-  catch { t.skip('OpenCode binary is unavailable'); return; }
-  const { directory, context } = await install(t);
-  const env: NodeJS.ProcessEnv = { ...process.env, HOME: directory, PWD: directory,
-    XDG_CONFIG_HOME: path.join(directory, 'config'), XDG_DATA_HOME: path.join(directory, 'data'),
-    XDG_CACHE_HOME: path.join(directory, 'cache'), XDG_STATE_HOME: path.join(directory, 'state'),
-    OPENCODE_DISABLE_EXTERNAL_SKILLS: 'true', OPENCODE_DISABLE_CLAUDE_CODE: '1' };
-  for (const key of Object.keys(env)) {
-    if (key.startsWith('OPENCODE_') && !['OPENCODE_DISABLE_EXTERNAL_SKILLS', 'OPENCODE_DISABLE_CLAUDE_CODE'].includes(key)) {
-      delete env[key];
+for (const scope of ['project', 'global'] as const) test(`OpenCode V2 discovers code review and helper defaults in ${scope}`, async t => {
+  const { directory, context } = await install(t, 'opencode', scope);
+  let server;
+  try { server = await startOpenCode('opencode', directory, openCodeEnvironment(directory, directory)); }
+  catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT' || (error as Error).message === 'opencode-v2-required') {
+      t.skip('OpenCode V2 binary is unavailable'); return;
     }
+    throw error;
   }
-  const debug = (...args: string[]) => JSON.parse(execFileSync('opencode', ['--pure', 'debug', ...args], {
-    cwd: directory, env, encoding: 'utf8', timeout: 30000, stdio: ['ignore', 'pipe', 'pipe'],
-  }));
-  const skills = debug('skill') as { name: string; location: string; content: string }[];
-  const skill = skills.find(item => item.name === 'bdv-code-review');
-  assert.ok(skill);
-  assert.equal(skill.location, path.join(context.target, 'skills/bdv-code-review/SKILL.md'));
-  assert.ok(skill.content.includes('## Step 2 — Fan out'));
-  const reviewer = debug('agent', 'bdv-reviewer');
-  assert.equal(reviewer.mode, 'subagent');
-  for (const tool of ['read', 'glob', 'grep']) assert.equal(reviewer.tools[tool], true, tool);
-  for (const tool of ['edit', 'write', 'bash']) assert.equal(reviewer.tools[tool], true, tool);
+  try {
+    const skills = await server.waitFor<OpenCodeSkill>('skill.list', items => items.some(item => item.id === 'bdv-code-review'));
+    const skill = skills.find(item => item.id === 'bdv-code-review')!;
+    assert.equal(skill.path, path.join(context.target, 'skills/bdv-code-review/SKILL.md'));
+    assert.ok(skill.content.includes('## Step 2 — Fan out'));
+    assert.equal(skill.autoinvoke, false);
+    const agents = await server.waitFor<OpenCodeAgent>('agent.list', items => ['bdv-reviewer', 'bdv-review-refuter'].every(id =>
+      items.some(item => item.id === id)));
+    for (const id of ['bdv-reviewer', 'bdv-review-refuter']) {
+      const agent = agents.find(item => item.id === id)!;
+      assert.equal(agent.mode, 'subagent');
+      assert.ok(agent.permissions.some(rule => rule.action === '*' && rule.effect === 'allow'));
+      assert.ok(!agent.permissions.some(rule => rule.action === '*' && rule.effect === 'deny'));
+    }
+  } finally { await server.close(); }
 });

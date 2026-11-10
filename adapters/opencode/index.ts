@@ -4,9 +4,9 @@ import { defineAdapter, compatibility, issue } from '../runtime.js';
 import { description, markdown } from '../render.js';
 
 export const opencode = defineAdapter({
-  id: 'opencode', version: 4, supportedContractVersions: [5], directories: { global: '.config/opencode', project: '.opencode' },
+  id: 'opencode', version: 5, supportedContractVersions: [5], directories: { global: '.config/opencode', project: '.opencode' },
   mappedFields: {
-    skill: ['schema_version', 'kind', 'id', 'description', 'instructions', 'resources', 'activation'],
+    skill: ['schema_version', 'kind', 'id', 'description', 'display_name', 'instructions', 'resources', 'activation'],
     command: ['schema_version', 'kind', 'id', 'description', 'workflow'],
     agent: ['schema_version', 'kind', 'id', 'description', 'instructions', 'resources', 'role', 'policy',
       'policy.workspace_read', 'policy.workspace_write', 'policy.shell', 'policy.questions',
@@ -42,15 +42,17 @@ export const opencode = defineAdapter({
       }
       return compatibility(asset, 'Native command with inline workflow and free-form arguments.', issues);
     }
-    if (description(asset).length > 1024) issues.push(issue('description', 'unsupported', 'Rendered skill description exceeds 1024 characters.', 'The generated description violates the adapter native format baseline.'));
-    if (d.activation === 'explicit') issues.push(issue('activation', 'limited', 'Explicit invocation is a textual instruction in this adapter.', 'The model may still select the skill automatically; no native invocation enforcement is installed.'));
+    if (d.activation === 'explicit') issues.push(issue('activation', 'limited', 'V2 hides this skill from automatic advertisement and retains an explicit-use instruction.', 'The skill can still be loaded by ID without a user request; advertisement control does not fully enforce explicit invocation.'));
     return compatibility(asset, 'Native skill discovery.', issues);
   },
   render(asset, catalog): OutputFile[] {
     const d = asset.definition;
     if (d.kind === 'skill') {
       return [
-        { asset: asset.key, path: `skills/${d.id}/SKILL.md`, content: markdown({ name: d.id, description: description(asset) }, asset.body) },
+        { asset: asset.key, path: `skills/${d.id}/SKILL.md`, content: markdown({
+          name: d.display_name ?? d.id, description: description(asset),
+          ...(d.activation === 'explicit' ? { metadata: { 'opencode/autoinvoke': false } } : {}),
+        }, asset.body) },
         ...[...asset.resources].map(([resource, content]) => ({ asset: asset.key, path: `skills/${d.id}/${resource}`, content })),
       ];
     }
@@ -62,18 +64,19 @@ export const opencode = defineAdapter({
     if (d.kind === 'agent') {
       if (!d.policy) return [{ asset: asset.key, path: `agents/${d.id}.md`,
         content: markdown({ description: d.description, mode: d.role === 'primary' ? 'primary' : 'subagent' }, asset.body) }];
-      const edit = d.policy.write_paths.length
-        ? { '*': d.policy.workspace_write, ...Object.fromEntries(d.policy.write_paths.map(item => [item, 'allow'])) }
-        : d.policy.workspace_write;
-      const task = d.policy.delegation_targets.length
-        ? { '*': 'deny', ...Object.fromEntries(d.policy.delegation_targets.map(key => [key.slice('agent/'.length), 'allow'])) }
-        : d.policy.delegation;
       return [{ asset: asset.key, path: `agents/${d.id}.md`, content: markdown({
         description: d.description, mode: d.role === 'primary' ? 'primary' : 'subagent',
-        permission: { '*': 'deny', read: d.policy.workspace_read, glob: d.policy.workspace_read,
-          grep: d.policy.workspace_read, list: d.policy.workspace_read,
-          edit, bash: d.policy.shell,
-          question: d.policy.questions, task, external_directory: 'deny' },
+        permissions: [
+          { action: '*', resource: '*', effect: 'deny' },
+          ...['read', 'glob', 'grep'].map(action => ({ action, resource: '*', effect: d.policy!.workspace_read })),
+          { action: 'edit', resource: '*', effect: d.policy.workspace_write },
+          ...d.policy.write_paths.map(resource => ({ action: 'edit', resource, effect: 'allow' })),
+          { action: 'shell', resource: '*', effect: d.policy.shell },
+          { action: 'question', resource: '*', effect: d.policy.questions },
+          { action: 'subagent', resource: '*', effect: d.policy.delegation_targets.length ? 'deny' : d.policy.delegation },
+          ...d.policy.delegation_targets.map(key => ({ action: 'subagent', resource: key.slice('agent/'.length), effect: 'allow' })),
+          { action: 'external_directory', resource: '*', effect: 'deny' },
+        ],
       }, asset.body) }];
     }
     throw new Error(`Unsupported asset: ${asset.key}`);

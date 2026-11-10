@@ -3,10 +3,10 @@ import assert from 'node:assert/strict';
 import { mkdtemp, realpath, rm, readFile, cp, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { execFileSync } from 'node:child_process';
 import { parse } from 'yaml';
 import { loadCatalog, selectAssets } from '../core/src/index.js';
 import { opencode } from '../adapters/opencode/index.js';
+import { openCodeEnvironment, startOpenCode, type OpenCodeAgent } from '../tool/src/verification/opencode.js';
 import { applyInstall, planInstall, targetContext } from '../tool/src/installation/index.js';
 
 async function temporary(t: { after: (fn: () => Promise<void>) => void }): Promise<string> {
@@ -29,20 +29,25 @@ test('delegation permissions do not select companions and scoped primary agents 
   }
   const planner = parse(opencode.render(catalog.get('agent/test-coordinator')!, catalog)[0]!.content.toString().split('---')[1]!);
   assert.equal(planner.mode, 'primary');
-  assert.deepEqual(planner.permission.edit, {
-    '*': 'deny', 'plans/*': 'allow',
-  });
-  assert.deepEqual(planner.permission.task, { '*': 'deny', 'test-reader': 'allow' });
-  assert.equal(planner.permission.bash, 'deny');
-  assert.equal(planner.permission.external_directory, 'deny');
-  const architect = parse(opencode.render(catalog.get('agent/solution-architect')!, catalog)[0]!.content.toString().split('---')[1]!);
-  assert.equal(architect.permission.bash, 'deny');
-  assert.equal(architect.permission.edit, 'deny');
-  const reviewer = parse(opencode.render(catalog.get('agent/test-reader')!, catalog)[0]!.content.toString().split('---')[1]!);
-  assert.equal(reviewer.mode, 'subagent');
-  assert.equal(reviewer.permission.edit, 'deny');
-  assert.equal(reviewer.permission.bash, 'deny');
-  assert.equal(reviewer.permission.task, 'deny');
+  assert.equal(planner.permission, undefined);
+  assert.deepEqual(planner.permissions, [
+    { action: '*', resource: '*', effect: 'deny' },
+    ...['read', 'glob', 'grep'].map(action => ({ action, resource: '*', effect: 'allow' })),
+    { action: 'edit', resource: '*', effect: 'deny' },
+    { action: 'edit', resource: 'plans/*', effect: 'allow' },
+    { action: 'shell', resource: '*', effect: 'deny' },
+    { action: 'question', resource: '*', effect: 'allow' },
+    { action: 'subagent', resource: '*', effect: 'deny' },
+    { action: 'subagent', resource: 'test-reader', effect: 'allow' },
+    { action: 'external_directory', resource: '*', effect: 'deny' },
+  ]);
+  for (const id of ['solution-architect', 'test-reader']) {
+    const metadata = parse(opencode.render(catalog.get(`agent/${id}`)!, catalog)[0]!.content.toString().split('---')[1]!);
+    assert.equal(metadata.mode, id === 'solution-architect' ? 'primary' : 'subagent');
+    for (const action of ['shell', 'edit', 'subagent', 'external_directory']) {
+      assert.ok(metadata.permissions.some((rule: { action: string; effect: string }) => rule.action === action && rule.effect === 'deny'));
+    }
+  }
 });
 
 test('agent dependency validation refuses a delegate that can edit or use shell', async t => {
@@ -55,40 +60,33 @@ test('agent dependency validation refuses a delegate that can edit or use shell'
   await assert.rejects(loadCatalog(path.join(dir, 'core')), /delegate agent\/test-reader must be read-only/);
 });
 
-test('runtime OpenCode discovers generated agents with restricted permissions', async t => {
-  try { execFileSync('opencode', ['--version'], { stdio: 'ignore' }); }
-  catch { t.skip('OpenCode binary is unavailable'); return; }
+for (const scope of ['project', 'global'] as const) test(`OpenCode V2 discovers restricted agents in ${scope}`, async t => {
   const dir = await temporary(t);
   const catalog = await loadCatalog(path.join(dir, 'core'));
   const selected = selectAssets(catalog, ['agent/test-coordinator', 'agent/test-reader', 'agent/solution-architect']);
-  const outputs = selected.flatMap(a => opencode.render(a, catalog));
-  const context = await targetContext('project', dir, dir);
-  await applyInstall(await planInstall(context, outputs, '.'));
-  const env = { ...process.env, HOME: dir, PWD: dir,
-    XDG_CONFIG_HOME: path.join(dir, 'config'), XDG_DATA_HOME: path.join(dir, 'data'),
-    XDG_CACHE_HOME: path.join(dir, 'cache'), XDG_STATE_HOME: path.join(dir, 'state'),
-    OPENCODE_DISABLE_EXTERNAL_SKILLS: 'true' };
-  function debug(id: string): { name: string; mode: string; permission: { permission: string; action: string; pattern: string }[]; tools: Record<string, boolean> } {
-    return JSON.parse(execFileSync('opencode', ['--pure', 'debug', 'agent', id], {
-      cwd: dir, env, encoding: 'utf8', timeout: 30000, stdio: ['ignore', 'pipe', 'pipe'],
-    }));
+  const context = await targetContext(scope, dir, dir);
+  await applyInstall(await planInstall(context, selected.flatMap(a => opencode.render(a, catalog)), '.'));
+  let server;
+  try { server = await startOpenCode('opencode', dir, openCodeEnvironment(dir, dir)); }
+  catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT' || (error as Error).message === 'opencode-v2-required') {
+      t.skip('OpenCode V2 binary is unavailable'); return;
+    }
+    throw error;
   }
-  const architect = debug('solution-architect');
-  assert.equal(architect.mode, 'primary');
-  assert.equal(architect.tools.bash, false);
-  assert.equal(architect.tools.edit, false);
-  assert.equal(architect.tools.write, false);
-  assert.equal(architect.tools.read, true);
-  const planner = debug('test-coordinator');
-  assert.equal(planner.mode, 'primary');
-  assert.equal(planner.tools.bash, false);
-  assert.ok(planner.permission.some(p => p.permission === 'edit' && p.pattern === 'plans/*' && p.action === 'allow'));
-  assert.ok(planner.permission.some(p => p.permission === 'task' && p.pattern === 'test-reader' && p.action === 'allow'));
-  assert.ok(planner.permission.some(p => p.permission === 'task' && p.pattern === '*' && p.action === 'deny'));
-  const reviewer = debug('test-reader');
-  assert.equal(reviewer.mode, 'subagent');
-  assert.equal(reviewer.tools.edit, false);
-  assert.equal(reviewer.tools.bash, false);
+  try {
+    const agents = await server.waitFor<OpenCodeAgent>('agent.list', items => selected.every(asset =>
+      items.some(agent => agent.id === asset.definition.id)));
+    for (const asset of selected) {
+      const agent = agents.find(agent => agent.id === asset.definition.id)!;
+      const metadata = parse(opencode.render(asset, catalog)[0]!.content.toString().split('---')[1]!);
+      assert.equal(agent.mode, metadata.mode);
+      // V2 prepends environment defaults; the declared rules must retain their order.
+      const first = agent.permissions.findIndex(rule => rule.action === '*' && rule.effect === 'deny');
+      assert.ok(first >= 0);
+      assert.deepEqual(agent.permissions.slice(first, first + metadata.permissions.length), metadata.permissions);
+    }
+  } finally { await server.close(); }
 });
 
 test('omitted policy is preserved while empty and partial policies retain deny defaults', async t => {
@@ -119,13 +117,13 @@ test('omitted policy is preserved while empty and partial policies retain deny d
       }
       const metadata = parse(adapter.render(asset, catalog)[0]!.content.toString().split('---')[1]!);
       if (policy === undefined) {
-        for (const field of ['permission', 'tools', 'disallowedTools', 'permissionMode']) {
+        for (const field of ['permission', 'permissions', 'tools', 'disallowedTools', 'permissionMode']) {
           assert.equal(Object.hasOwn(metadata, field), false);
         }
       } else if (harness === 'opencode') {
-        assert.equal(metadata.permission['*'], 'deny');
-        assert.equal(metadata.permission.bash, 'deny');
-        assert.equal(metadata.permission.read, 'workspace_read' in policy ? 'allow' : 'deny');
+        assert.deepEqual(metadata.permissions[0], { action: '*', resource: '*', effect: 'deny' });
+        assert.ok(metadata.permissions.some((rule: { action: string; effect: string }) => rule.action === 'shell' && rule.effect === 'deny'));
+        assert.ok(metadata.permissions.some((rule: { action: string; effect: string }) => rule.action === 'read' && rule.effect === ('workspace_read' in policy ? 'allow' : 'deny')));
       } else assert.deepEqual(metadata.tools, ['Read', 'Glob', 'Grep']);
     }
     assert.equal(getAdapter('codex').check(asset, catalog).status, 'unsupported');

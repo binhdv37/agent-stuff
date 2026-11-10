@@ -69,7 +69,7 @@ test('metadata omissions are explicit limitations and policy combinations aggreg
   const expected = {
     codex: ['argument_hint'],
     'claude-code': ['display_name', 'short_description'],
-    opencode: ['activation', 'argument_hint', 'display_name', 'short_description'],
+    opencode: ['activation', 'argument_hint', 'short_description'],
   };
   for (const adapter of adapters) {
     const result = adapter.check(asset, catalog);
@@ -90,7 +90,7 @@ test('metadata omissions are explicit limitations and policy combinations aggreg
   assert.throws(() => getAdapter('opencode').render(agent, catalog), /Cannot render/);
 });
 
-test('all native output bytes match the baseline captured before the adapter refactor', async () => {
+test('unchanged output bytes and all paths retain the historical refactor baseline', async () => {
   const catalog = await loadCatalog('core');
   const baseline = JSON.parse(await readFile('tests/fixtures/adapter-render-baseline.json', 'utf8'));
   const outputs = [];
@@ -109,8 +109,15 @@ test('all native output bytes match the baseline captured before the adapter ref
     'skill/bdv-implement', 'agent/bdv-implementer', 'agent/bdv-review-refuter']);
   // Claude Code delegated-agent mapping was introduced after the refactor baseline.
   const newMappings = new Set(['claude-code:agent/bdv-plan-reviewer']);
-  assert.deepEqual(outputs.filter(output => !additions.has(output.asset) && !newMappings.has(`${output.adapter}:${output.asset}`)),
-    baseline.outputs.filter((output: { asset: string }) => !retired.has(output.asset)));
+  const current = outputs.filter(output => !additions.has(output.asset) && !newMappings.has(`${output.adapter}:${output.asset}`));
+  const historical = baseline.outputs.filter((output: { asset: string }) => !retired.has(output.asset));
+  const identity = ({ adapter, asset, path }: { adapter: string; asset: string; path: string }) => ({ adapter, asset, path });
+  assert.deepEqual(current.map(identity), historical.map(identity));
+  // V2 intentionally changes skill frontmatter and explicit agent permissions.
+  // Keep old hashes intact; native V2 behavior is covered by adapter/policy tests.
+  const unchanged = (output: { adapter: string; asset: string; path: string }) =>
+    output.adapter !== 'opencode' || (!output.path.endsWith('/SKILL.md') && output.asset !== 'agent/solution-architect');
+  assert.deepEqual(current.filter(unchanged), historical.filter(unchanged));
 });
 
 test('adapters operate independently with core and dependencies, without tool files', async t => {

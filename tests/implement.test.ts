@@ -35,7 +35,7 @@ for (const scope of ['project', 'global'] as const) for (const harness of ['open
     const rendered = await readFile(path.join(context.target, 'agents/bdv-implementer.md'), 'utf8');
     const metadata = parse(rendered.split('---')[1]!);
     assert.equal(harness === 'opencode' ? metadata.mode : metadata.name, harness === 'opencode' ? 'subagent' : 'bdv-implementer');
-    for (const field of ['permission', 'tools', 'disallowedTools', 'permissionMode']) assert.equal(Object.hasOwn(metadata, field), false);
+    for (const field of ['permission', 'permissions', 'tools', 'disallowedTools', 'permissionMode']) assert.equal(Object.hasOwn(metadata, field), false);
     assert.ok(rendered.includes(helper.body.toString()));
     assert.ok((await readFile(path.join(context.target, 'skills/bdv-implement/SKILL.md'), 'utf8')).includes(skill.body.toString()));
     const repeat = await planInstall(context, files, '.');

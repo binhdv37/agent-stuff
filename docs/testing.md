@@ -90,9 +90,14 @@ node scripts/check-activation.mjs --harness claude-code --run-models \
   Credential/model được nhận không chứng minh còn quota inference.
 - Codex discovery dùng app-server skills/list, có version không trả policy;
   null không chứng minh thiếu enforcement. Model dùng exec read-only/ephemeral.
-- OpenCode dùng pure, debug skill, chỉ mở skill tool; explicit là request load
-  tool, không phải slash entry V1. Runner đặt cwd/PWD vào project tạm (1.18.33
-  dùng PWD) và print-logs để phân loại lỗi trong bộ nhớ.
+- OpenCode yêu cầu V2; runner tạo private server với HOME/XDG/cwd/PWD tạm và
+  authentication riêng, không attach background service cá nhân. Nó đợi catalog
+  sẵn sàng rồi đọc API `skill.list` theo ID, báo bodyPresent và autoinvoke.
+  Model mode chỉ mở skill permission, request load theo ID và dùng `run --server`
+  trên cùng server. Server được dừng trước khi xóa context. Helper:
+  `tool/src/verification/opencode.ts`; tests còn kiểm command/agent discovery và
+  ordered permissions ở cả scopes. Binary thiếu hoặc không phải V2 được báo skip;
+  startup/discovery lỗi được báo failure.
 - Claude dùng print/stream-json, không lưu session, mở/pre-approve Skill và deny
   MCP. Không dùng bare vì bỏ discovery. Đường model này chưa có evidence tại
   môi trường từng thiếu CLI; chạy runner không tự chứng minh workflow thật.
@@ -103,6 +108,7 @@ chưa quan sát được. OpenCode limited có thể auto-load mà không bị c
 Đọc verdict với control; không-load một lần không chứng minh enforcement.
 
 Nguồn runner: [Codex app-server](https://learn.chatgpt.com/docs/app-server),
+[OpenCode V2 CLI](https://opencode.ai/docs/cli/),
 [Claude headless](https://code.claude.com/docs/en/headless),
 [Claude CLI](https://code.claude.com/docs/en/cli-reference).
 
