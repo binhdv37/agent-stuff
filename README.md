@@ -1,6 +1,6 @@
 # Agent Stuff
 
-Reusable workflows and agent roles for OpenCode, Codex, and Claude Code.
+Reusable workflows and agent roles for OpenCode, Codex, Claude Code, and Pi.
 
 Agent Stuff helps you give your AI coding tool a repeatable way to handle tasks
 such as preparing a product brief, learning a concept, or handing work over to another
@@ -40,6 +40,7 @@ complete machine-readable output.
 | OpenCode V2 | Supported, including skill display names; explicit invocation remains limited | Separate commands | Primary and delegated agents, including implementation helpers |
 | Codex | Supported, including native invocation policy | Use the corresponding skills | Not mapped by this adapter |
 | Claude Code | Supported, also available as slash commands | Use skill slash commands | Not mapped by this adapter |
+| Pi | Skills/resources; explicit-only discovery is limited | Native prompt templates for resource-free workflows without argument placeholders | Not mapped by this adapter |
 
 Support describes the current adapters. Some metadata or activation behavior
 cannot be fully preserved; the installer shows the limitations before you apply
@@ -107,6 +108,15 @@ For other skills, explicitly name the workflow and describe the target or outcom
 you want. Most skills require explicit invocation; check the selected skill's
 `definition.yaml` for its activation policy. Claude Code also exposes skills as
 slash commands; OpenCode supports separately defined commands.
+
+For Pi (baseline 1.5.2), invoke a skill with `/skill:<id>`, for example
+`/skill:bdv-product-brief A shared reading list for a small team.` Run `/reload`
+if Pi is already open, and approve project trust when using a project installation.
+Explicit-only skills are hidden from model advertisement, so a natural-language
+request alone may not discover them. Commands use `/<id>` prompt templates.
+Pi agents are not mapped; workflows requiring helpers need those helpers available
+through a separate integration. Global installs target `~/.pi/agent`, not a custom
+`PI_CODING_AGENT_DIR`; project installs target `.pi`.
 
 ## Preview, update, and remove
 

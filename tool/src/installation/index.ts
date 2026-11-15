@@ -42,17 +42,17 @@ export async function readOptional(file: string): Promise<Buffer | null> {
     throw error;
   }
 }
-function ownedPath(asset: string, file: string): void {
+function ownedPath(asset: string, file: string, adapter: AdapterId): void {
   assetKey.parse(asset); relativePath.parse(file);
   const [kind, id] = asset.split('/');
   const valid = kind === 'skill' ? file.startsWith(`skills/${id}/`)
-    : file === `${kind}s/${id}.md`;
+    : file === `${kind === 'command' && adapter === 'pi' ? 'prompts' : `${kind}s`}/${id}.md`;
   if (!valid) throw new Error(`Path does not belong to ${asset}: ${file}`);
 }
-export function validateOutputs(files: OutputFile[]): void {
+export function validateOutputs(files: OutputFile[], adapter: AdapterId = 'opencode'): void {
   const seen = new Set<string>();
   for (const file of files) {
-    ownedPath(file.asset, file.path);
+    ownedPath(file.asset, file.path, adapter);
     const normalized = file.path.toLowerCase();
     if (seen.has(normalized)) throw new Error(`Output collision: ${file.path}`);
     for (const previous of seen) {
@@ -64,8 +64,8 @@ export function validateOutputs(files: OutputFile[]): void {
 function parseManifest(bytes: Buffer, context: Context): Manifest {
   const manifest = manifestSchema.parse(JSON.parse(bytes.toString()));
   if (manifest.target !== context.target || manifest.adapter !== context.adapter) throw new Error('Manifest target or adapter mismatch');
-  for (const file of manifest.files) ownedPath(file.asset, file.path);
-  validateOutputs(manifest.files.map(f => ({ ...f, content: Buffer.alloc(0) })));
+  for (const file of manifest.files) ownedPath(file.asset, file.path, context.adapter);
+  validateOutputs(manifest.files.map(f => ({ ...f, content: Buffer.alloc(0) })), context.adapter);
   return manifest;
 }
 export async function readManifest(context: Context): Promise<Manifest | null> {
@@ -111,7 +111,7 @@ const same = (a: Buffer | null, b: Buffer | null): boolean => a === null ? b ===
 const encodedManifest = (manifest: Manifest): Buffer => Buffer.from(JSON.stringify(manifest, null, 2) + '\n');
 
 export async function planInstall(context: Context, files: OutputFile[], source: Source, removeAssets: string[] = []): Promise<Plan> {
-  validateOutputs(files);
+  validateOutputs(files, context.adapter);
   await assertNoSymlinks(context.target);
   if (await readOptional(journalPath(context))) throw new Error('Interrupted transaction found; run recover first');
   const previousManifest = await readOptional(context.manifest);
@@ -229,7 +229,7 @@ function parseJournal(bytes: Buffer, context: Context): Journal {
   const afterFiles = new Map(next.files.map(f => [f.path, f]));
   const seen = new Set<string>();
   for (const change of journal.changes) {
-    ownedPath(change.asset, change.path);
+    ownedPath(change.asset, change.path, context.adapter);
     if (seen.has(change.path)) throw new Error('Duplicate journal path');
     seen.add(change.path);
     for (const [state, records] of [[change.before, beforeFiles], [change.after, afterFiles]] as const) {

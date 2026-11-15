@@ -21,7 +21,7 @@ async function main(): Promise<void> {
   const source = await realpath(values.source!);
   if (command === 'fingerprint') {
     if (!values.asset || !values.harness || !adapterIds.includes(values.harness as AdapterId)) {
-      throw new Error('Specify --asset kind/id and --harness opencode|codex|claude-code');
+      throw new Error(`Specify --asset kind/id and --harness ${adapterIds.join('|')}`);
     }
     const catalog = await loadCatalog(path.join(source, 'core'));
     console.log(JSON.stringify({ fingerprint: fingerprint(catalog, values.asset, values.harness as AdapterId) }, null, 2));

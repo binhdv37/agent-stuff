@@ -11,7 +11,7 @@ import { formatSource } from './source.js';
 export class Cancelled extends Error {}
 
 export const harnessNames: Record<string, string> = {
-  opencode: 'OpenCode', codex: 'Codex', 'claude-code': 'Claude Code',
+  opencode: 'OpenCode', codex: 'Codex', 'claude-code': 'Claude Code', pi: 'Pi',
 };
 
 function answer<T>(value: T | typeof prompts.CANCEL_SYMBOL): T {
@@ -389,7 +389,8 @@ export class InteractiveFlow {
       const [kind, id] = key?.split('/') ?? [];
       const tool = harnessNames[plan.context.adapter];
       const location = scope === 'project' ? path.resolve(project) : 'your project';
-      const next = kind === 'agent' ? `Select the ${id} agent.`
+      const next = kind === 'skill' && plan.context.adapter === 'pi' ? `Run /skill:${id}. If Pi is already open, run /reload first.`
+        : kind === 'agent' ? `Select the ${id} agent.`
         : kind === 'command' || (kind === 'skill' && plan.context.adapter === 'claude-code') ? `Run /${id}.`
         : `Ask: Use ${id} to help with your task.`;
       this.ui.note(`Location: ${plan.context.target}\n\nOpen ${tool} in ${location}.\n${next}`, 'Next step');

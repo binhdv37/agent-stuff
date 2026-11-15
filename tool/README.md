@@ -133,6 +133,14 @@ xuất; dùng install để thêm. Uninstall không tự gỡ companions khi g�
 File/resource hoặc asset biến mất được lên kế hoạch remove sau preview. Catalog
 rỗng là lỗi validate; muốn gỡ tất cả dùng uninstall.
 
+Pi dùng `--agent pi`: global target `~/.pi/agent`, project target `<project>/.pi`.
+Installer chưa target custom `PI_CODING_AGENT_DIR`, không sửa shared settings hoặc
+cài extension. Skills ở `skills/<id>/`, commands ở `prompts/<id>.md`; ownership
+validation chỉ cho command Pi dùng đường dẫn prompt này, gồm cả manifest/recovery.
+Pi cần project trust để load project resources; dùng `/reload` sau khi cài trong
+session đang mở. Invocation và giới hạn mapping: [README](../README.md#use-an-installed-workflow)
+và [compatibility](../adapters/docs/compatibility.md).
+
 Manifest: `<base>/.agent-stuff/installations/<scope>/<harness>.json`, base là home
 hoặc project. Nó lưu target, source, adapter revision, file hashes và owner. Manifest
 schema 1 giữ source path string như trước; schema 2 ghi package source object, không
@@ -185,7 +193,7 @@ Prepack build. Gói gồm compiled modules, core skills/agents/commands, core do
 compiled API, adapter docs và README; không đóng gói TypeScript sources, tests,
 verification records hoặc output chạy tạm. Chưa publish package.
 
-`tests/distribution.test.ts` kiểm tarball, install/update cho cả ba harnesses ở hai
+`tests/distribution.test.ts` kiểm tarball, install/update cho mọi harness đã đăng ký ở hai
 scopes, xóa source package cũ, source override và legacy path updates. Test dùng
 dependency symlink để không cần registry; không chứng minh fresh npm install.
 Smoke npm thật trong context tạm: chạy tarball qua `npm exec --yes --package=/path/to/agent-stuff-<version>.tgz -- agent-stuff`,

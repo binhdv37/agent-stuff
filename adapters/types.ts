@@ -1,5 +1,5 @@
 import type { Asset } from '../core/src/index.js';
-export const adapterIds = ['opencode', 'codex', 'claude-code'] as const;
+export const adapterIds = ['opencode', 'codex', 'claude-code', 'pi'] as const;
 export type AdapterId = typeof adapterIds[number];
 export type CompatibilityIssue = {
   field: string; status: 'limited' | 'unsupported'; reason: string; effect: string;

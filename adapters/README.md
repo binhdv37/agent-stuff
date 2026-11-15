@@ -29,7 +29,7 @@ field có thể thuộc dependency, như workflow.resources.
 - `unsupported`: mất yêu cầu bắt buộc; render bị chặn.
 
 `defineAdapter` guard cả check/render, kể cả gọi render trực tiếp. OpenCode/Claude Code
-revision 5 và Codex revision 4 hiểu core contract 5, definition schema 1 và
+revision 5 và Codex revision 4 và Pi revision 1 hiểu core contract 5, definition schema 1 và
 vocabulary kind/field đã pin. `install_with` do installer xử lý, không render vào
 native config hoặc cấp quyền. Mismatch báo
 AdapterContractError với expected/actual. Unknown field bị chặn; field có mặt nhưng
@@ -47,7 +47,8 @@ chúng. Factory không render khi check thất bại, không ghi file hoặc g�
 
 1. Đọc [core contract](../core/docs/README.md), adapter/test, [compatibility](docs/compatibility.md)
    và note của harness: [Codex](docs/harnesses/codex.md),
-   [Claude Code](docs/harnesses/claude-code.md), [OpenCode](docs/harnesses/opencode.md).
+   [Claude Code](docs/harnesses/claude-code.md), [OpenCode](docs/harnesses/opencode.md),
+   [Pi](docs/harnesses/pi.md).
    Chốt target client/version, format và scope; scope không định nghĩa semantics.
 2. Khi thêm/sửa native behavior hoặc có regression, mở nguồn chính thức hiện tại.
    Đánh giá supported/limited/unsupported, cơ chế enforce và phương án thay thế.

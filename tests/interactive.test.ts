@@ -115,7 +115,7 @@ test('success gives the location and a usable next step for the selected item an
     const plan = { context: { adapter: id, target: '/example/target' } } as Plan;
     flow.complete('install', plan, 'project', '/example/project', ['skill/bdv-product-brief']);
     assert.match(next, /Open .* in \/example\/project/);
-    assert.match(next, id === 'claude-code' ? /Run \/bdv-product-brief/ : /Ask: Use bdv-product-brief/);
+    assert.match(next, id === 'pi' ? /Run \/skill:bdv-product-brief/ : id === 'claude-code' ? /Run \/bdv-product-brief/ : /Ask: Use bdv-product-brief/);
     assert.match(next, /Location: \/example\/target/);
     assert.equal(completion, 'Ready to use.');
     flow.complete('install', plan, 'global', '/irrelevant', ['skill/bdv-product-brief']);

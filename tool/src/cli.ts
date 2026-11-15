@@ -14,7 +14,7 @@ const commands = ['list', 'status', 'install', 'update', 'uninstall', 'recover',
 const usage = (command: string): string => `Usage: agent-stuff ${command} [options]`;
 const options: Record<string, string> = {
   source: '<checkout>  Read core content from this checkout/package (default: source accompanying CLI)',
-  agent: 'opencode|codex|claude-code  Choose an AI tool',
+  agent: `${adapterIds.join('|')}  Choose an AI tool`,
   scope: 'project|global  Choose installation scope',
   project: '<directory>  Choose an existing project directory',
   only: '<kind/id>  Select an item; repeat for multiple items',
@@ -278,7 +278,7 @@ async function main(): Promise<void> {
       selectedKeys = (keys ?? selected.map(a => a.key)).filter(key => selected.some(a => a.key === key));
       const files = selected.flatMap(a => adapter.render(a, catalog));
       if (!files.length && !removed.length) throw new Error(`No compatible assets selected for --agent ${agent}.\nRun \`agent-stuff list\` and choose supported items with --only, or choose another --agent.`);
-      validateOutputs(files);
+      validateOutputs(files, adapter.id);
       if (command === 'build') {
         if (!values.out) throw new Error('Build requires --out <new directory>');
         if (values['dry-run']) { for (const file of files) console.log(`render ${file.path}`); return; }

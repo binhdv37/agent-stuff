@@ -70,6 +70,7 @@ test('metadata omissions are explicit limitations and policy combinations aggreg
     codex: ['argument_hint'],
     'claude-code': ['display_name', 'short_description'],
     opencode: ['activation', 'argument_hint', 'short_description'],
+    pi: ['activation', 'argument_hint', 'display_name', 'short_description'],
   };
   for (const adapter of adapters) {
     const result = adapter.check(asset, catalog);
@@ -109,7 +110,9 @@ test('unchanged output bytes and all paths retain the historical refactor baseli
     'skill/bdv-implement', 'agent/bdv-implementer', 'agent/bdv-review-refuter']);
   // Claude Code delegated-agent mapping was introduced after the refactor baseline.
   const newMappings = new Set(['claude-code:agent/bdv-plan-reviewer']);
-  const current = outputs.filter(output => !additions.has(output.asset) && !newMappings.has(`${output.adapter}:${output.asset}`));
+  // Pi is a new adapter, not a revision of the historical three-adapter output.
+  // Its native files and bytes are asserted independently in pi.test.ts.
+  const current = outputs.filter(output => output.adapter !== 'pi' && !additions.has(output.asset) && !newMappings.has(`${output.adapter}:${output.asset}`));
   const historical = baseline.outputs.filter((output: { asset: string }) => !retired.has(output.asset));
   const identity = ({ adapter, asset, path }: { adapter: string; asset: string; path: string }) => ({ adapter, asset, path });
   assert.deepEqual(current.map(identity), historical.map(identity));

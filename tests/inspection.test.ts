@@ -107,7 +107,7 @@ test('status needs no prompts, defaults to all tools/both scopes, and creates no
   const result = run(dir, 'status', '--json');
   assert.equal(result.status, 0, result.stderr);
   const installations = JSON.parse(result.stdout).installations;
-  assert.equal(installations.length, 6);
+  assert.equal(installations.length, adapterIds.length * 2);
   for (const scope of ['project', 'global']) {
     for (const agent of adapterIds) {
       const item = installations.find((item: { scope: string; agent: string }) => item.scope === scope && item.agent === agent);
@@ -285,7 +285,7 @@ test('launcher preserves global help and keeps preparation logs out of JSON stdo
   await writeFile(path.join(checkout, 'dist/tool/src/cli.js'), 'invalid output');
   const status = spawnSync('bash', [launcher, 'status', '--json'], { cwd: dir, env, encoding: 'utf8' });
   assert.equal(status.status, 0, status.stderr);
-  assert.equal(JSON.parse(status.stdout).installations.length, 6);
+  assert.equal(JSON.parse(status.stdout).installations.length, adapterIds.length * 2);
   assert.equal(status.stderr, '');
   assert.equal(await readFile(stateFile, 'utf8'), built);
   await assert.rejects(readFile(path.join(checkout, 'dist/tool/src/cache-probe.js')), { code: 'ENOENT' });
