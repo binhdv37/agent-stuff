@@ -62,8 +62,8 @@ test('OpenCode reports explicit invocation limit and blocks unverified agent pol
   assert.equal(opencode.check(skill, catalog).status, 'limited');
   const files = opencode.render(skill, catalog);
   assert.equal(files.length, 2);
-  assert.match(files[0]!.content.toString(), /Do not invoke automatically/);
   const metadata = parse(files[0]!.content.toString().split('---')[1]!);
+  assert.equal(metadata.description, skill.definition.description);
   assert.deepEqual(metadata.metadata, { 'opencode/autoinvoke': false });
   const agent = catalog.get('agent/solution-architect')!;
   assert.equal(opencode.check(agent, catalog).status, 'unsupported');
@@ -190,7 +190,7 @@ test('CLI builds and previews fixture without touching install target', async t 
   assert.match(run('install', ...args, '--scope', 'project', '--project', dir, '--yes', '--accept-limitations'), /install complete/);
 });
 
-test('OpenCode V2 separates display name from ID and permits a long rendered description', async () => {
+test('OpenCode V2 separates display name from ID and preserves a maximum-length core description', async () => {
   const catalog = await loadCatalog(path.join(fixture, 'core'));
   const skill = structuredClone(catalog.get('skill/bdv-handoff')!);
   if (skill.definition.kind !== 'skill') throw new Error('Expected skill');
@@ -200,12 +200,13 @@ test('OpenCode V2 separates display name from ID and permits a long rendered des
   const metadata = parse(output.content.toString().split('---')[1]!);
   assert.equal(output.path, 'skills/bdv-handoff/SKILL.md');
   assert.equal(metadata.name, 'Handoff');
-  assert.ok(metadata.description.length > 1024);
+  assert.equal(metadata.description, skill.definition.description);
   assert.equal(metadata.metadata['opencode/autoinvoke'], false);
   skill.definition.activation = 'matching-request';
   delete skill.definition.display_name;
   const matching = parse(opencode.render(skill, catalog)[0]!.content.toString().split('---')[1]!);
   assert.equal(matching.name, 'bdv-handoff');
+  assert.equal(matching.description, skill.definition.description);
   assert.equal(matching.metadata, undefined);
   assert.ok(!opencode.check(skill, catalog).issues.some(issue => issue.field === 'activation'));
 });

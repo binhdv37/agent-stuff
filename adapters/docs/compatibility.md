@@ -25,10 +25,12 @@ thay đổi native permissions. Compatibility của từng companion vẫn đư�
 | OpenCode skill: short_description, argument_hint | Không render summary/input hint; báo limited |
 | OpenCode agent/command: display_name, short_description; command: argument_hint | Không render UI/input hint; báo limited; command argument wrapper giữ nguyên |
 
-OpenCode V2 explicit-only dùng `metadata.opencode/autoinvoke: false` để ẩn skill
-khỏi advertisement, kèm description guard. Skill vẫn có thể được nạp theo ID;
-không coi đây là enforcement đầy đủ của explicit activation. Target đã kiểm là
-2.2.7; không duy trì tương thích V1, CLI installer chưa gate client version.
+Adapter OpenCode V2 giữ nguyên `description` từ core. Skill explicit dùng
+`metadata.opencode/autoinvoke: false` để ẩn khỏi danh sách quảng bá. Skill vẫn
+có thể được nạp bằng ID chính xác nếu quyền cho phép, nên activation vẫn
+`limited`. Skill matching-request không sinh flag này và vẫn được quảng bá
+khi quyền cho phép. Target đã kiểm là 2.2.7; không duy trì tương thích V1,
+CLI installer chưa gate client version.
 Limited cần chấp nhận trước apply. `--yes` không chấp nhận thay; `--compatible-only`
 chỉ chủ động bỏ selection unsupported, không vượt contract mismatch. Installer
 không sửa shared config. Xem [CLI](../../tool/README.md) cho lifecycle/conflict.

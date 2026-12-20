@@ -1,0 +1,19 @@
+schema_version: 1
+kind: skill
+id: bdv-aip-rest
+description: Apply Google API Improvement Proposals when designing, reviewing, refactoring,
+  or documenting HTTP/JSON REST APIs, including resource names, standard methods,
+  pagination, filtering, long-running operations, compatibility, and errors.
+activation: explicit
+argument_hint: "<task, e.g. design an API for X / review openapi.yaml>"
+instructions: instructions.md
+resources:
+  - references/compat-versioning.md
+  - references/custom-methods.md
+  - references/errors.md
+  - references/fields-and-naming.md
+  - references/idempotency.md
+  - references/list-query.md
+  - references/long-running-ops.md
+  - references/resources-and-names.md
+  - references/standard-methods.md

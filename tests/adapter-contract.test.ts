@@ -92,7 +92,7 @@ test('metadata omissions are explicit limitations and policy combinations aggreg
   assert.throws(() => getAdapter('opencode').render(agent, catalog), /Cannot render/);
 });
 
-test('skill activation controls native settings and OpenCode fallback without changing workflow bytes', async () => {
+test('skill activation controls native settings without changing descriptions or workflow bytes', async () => {
   const reminder = 'Do not invoke automatically. Use this skill only when the user explicitly requests this workflow or names the skill.';
   for (const source of ['core', 'tests/fixtures/core']) {
     const catalog = await loadCatalog(source);
@@ -109,7 +109,6 @@ test('skill activation controls native settings and OpenCode fallback without ch
     for (const activation of ['explicit', 'matching-request'] as const) for (const adapter of adapters) {
       const asset: Asset = { ...original, definition: { ...original.definition, activation } };
       const explicit = activation === 'explicit';
-      const fallback = adapter.id === 'opencode' && explicit;
       const limited = explicit && (adapter.id === 'opencode' || adapter.id === 'pi');
       const context = `${source} / ${adapter.id} / ${activation}`;
       const files = adapter.render(asset, catalog);
@@ -118,7 +117,7 @@ test('skill activation controls native settings and OpenCode fallback without ch
       const boundaryAt = skill.indexOf(boundary);
       assert.ok(boundaryAt > 0, context);
       const metadata = parse(skill.subarray(4, boundaryAt).toString());
-      assert.equal(metadata.description, fallback ? `${description} ${reminder}` : description, context);
+      assert.equal(metadata.description, description, context);
       assert.deepEqual(skill.subarray(boundaryAt + boundary.length), body, context);
       for (const resource of resources) {
         assert.deepEqual(files.find(file => file.path === resource.path)?.content, resource.bytes, context);
@@ -137,6 +136,19 @@ test('skill activation controls native settings and OpenCode fallback without ch
   }
 });
 
+test('every catalog skill keeps its authored description across all adapters', async () => {
+  const catalog = await loadCatalog('core');
+  for (const asset of catalog.values()) {
+    if (asset.definition.kind !== 'skill') continue;
+    for (const adapter of adapters) {
+      const files = adapter.render(asset, catalog);
+      const skill = files.find(file => file.path === `skills/${asset.definition.id}/SKILL.md`)!;
+      const metadata = parse(skill.content.toString().split('\n---\n')[0]!.slice(4));
+      assert.equal(metadata.description, asset.definition.description, `${adapter.id} / ${asset.key}`);
+    }
+  }
+});
+
 test('unchanged output bytes and all paths retain the historical refactor baseline', async () => {
   const catalog = await loadCatalog('core');
   const baseline = JSON.parse(await readFile('tests/fixtures/adapter-render-baseline.json', 'utf8'));
@@ -150,10 +162,10 @@ test('unchanged output bytes and all paths retain the historical refactor baseli
   const retired = new Set(['skill/bdv-api-handoff', 'skill/bdv-brainstorm-first',
     'skill/bdv-change-report', 'skill/bdv-explain-code', 'skill/bdv-product-brief', 'command/bdv-change-report', 'command/bdv-explain-code',
     'agent/experimental-plan', 'agent/bdv-plan-reviewer']);
-  // Code review was added after this historical baseline; its installation and
-  // permission mapping are covered in code-review.test.ts, not migration hashes.
+  // Later catalog additions have their own installation tests.
   const additions = new Set(['skill/bdv-code-review', 'agent/bdv-reviewer',
-    'skill/bdv-implement', 'agent/bdv-implementer', 'agent/bdv-review-refuter']);
+    'skill/bdv-implement', 'agent/bdv-implementer', 'agent/bdv-review-refuter',
+    'skill/bdv-aip-rest']);
   // Claude Code delegated-agent mapping was introduced after the refactor baseline.
   const newMappings = new Set(['claude-code:agent/bdv-plan-reviewer']);
   // Pi is a new adapter, not a revision of the historical three-adapter output.

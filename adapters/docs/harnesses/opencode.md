@@ -13,10 +13,11 @@ CLI installer chưa gate client version, runtime tests/runner yêu cầu V2.
   bên cạnh. ID từ path; `name` là display label, render từ `display_name` hoặc ID.
   Project có precedence cao hơn global; compatibility discovery còn nhận
   `.claude/skills` và `.agents/skills`, nên tests dùng contexts tạm.
-- Explicit skill render `metadata: {opencode/autoinvoke: false}` và description
-  guard. Flag chỉ ẩn advertisement, không chặn load theo ID; activation vẫn limited.
-  Matching-request không sinh flag. V2 không giới hạn độ dài description như V1;
-  core vẫn validate input 1–1024, rendered description có thể dài hơn do guard.
+- Adapter giữ nguyên `description` từ core, nơi giới hạn độ dài là 1–1024 ký tự.
+  Skill explicit render `metadata: {opencode/autoinvoke: false}` để ẩn khỏi danh
+  sách quảng bá. Skill vẫn có thể được nạp bằng ID chính xác nếu quyền cho phép,
+  nên activation vẫn `limited`. Skill matching-request không sinh flag này và
+  vẫn được quảng bá khi quyền cho phép.
   Xem [parser đã pin](https://github.com/anomalyco/opencode/blob/fedc6f208aa2bd54c1019227214568083f6380ad/packages/core/src/config/plugin/skill-file.ts).
 - [Agents](https://opencode.ai/docs/agents/): giữ `agents/<id>.md`, body là system
   instructions; core primary/delegated map sang native primary/subagent.

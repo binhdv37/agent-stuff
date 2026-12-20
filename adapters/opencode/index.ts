@@ -2,8 +2,6 @@ import type { Compatibility, OutputFile } from '../types.js';
 import { defineAdapter, compatibility, issue } from '../runtime.js';
 import { markdown, skillFiles } from '../render.js';
 
-const explicitReminder = 'Do not invoke automatically. Use this skill only when the user explicitly requests this workflow or names the skill.';
-
 export const opencode = defineAdapter({
   id: 'opencode', version: 5, supportedContractVersions: [5], directories: { global: '.config/opencode', project: '.opencode' },
   mappedFields: {
@@ -43,7 +41,7 @@ export const opencode = defineAdapter({
       }
       return compatibility(asset, 'Native command with inline workflow and free-form arguments.', issues);
     }
-    if (d.activation === 'explicit') issues.push(issue('activation', 'limited', 'V2 hides this skill from automatic advertisement and retains an explicit-use instruction.', 'The skill can still be loaded by ID without a user request; advertisement control does not fully enforce explicit invocation.'));
+    if (d.activation === 'explicit') issues.push(issue('activation', 'limited', 'V2 hides this skill from automatic advertisement.', 'The skill can still be loaded by ID without a user request; advertisement control does not fully enforce explicit invocation.'));
     return compatibility(asset, 'Native skill discovery.', issues);
   },
   render(asset, catalog): OutputFile[] {
@@ -52,7 +50,7 @@ export const opencode = defineAdapter({
       const explicit = d.activation === 'explicit';
       return skillFiles(asset, {
         name: d.display_name ?? d.id,
-        description: explicit ? `${d.description} ${explicitReminder}` : d.description,
+        description: d.description,
         ...(explicit ? { metadata: { 'opencode/autoinvoke': false } } : {}),
       });
     }
