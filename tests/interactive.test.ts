@@ -145,7 +145,10 @@ test('confirmation prompts default to yes while recovery stays a deliberate no',
   ]);
 });
 
-test('success gives the location and a usable next step for the selected item and scope', () => {
+test('success gives the location and a usable next step for the selected item and scope', async () => {
+  const catalog = await loadCatalog('core');
+  const skill = catalog.get('skill/bdv-teach')!;
+  const primary = catalog.get('agent/solution-architect')!;
   for (const id of adapterIds) {
     let next = '';
     let completion = '';
@@ -153,18 +156,27 @@ test('success gives the location and a usable next step for the selected item an
       note: message => { next = message ?? ''; }, outro: message => { completion = message ?? ''; },
     });
     const plan = { context: { adapter: id, target: '/example/target' } } as Plan;
-    flow.complete('install', plan, 'project', '/example/project', ['skill/bdv-teach']);
+    flow.complete('install', plan, 'project', '/example/project', [skill]);
     assert.match(next, /Open .* in \/example\/project/);
     assert.match(next, id === 'pi' ? /Run \/skill:bdv-teach/ : id === 'claude-code' ? /Run \/bdv-teach/ : /Ask: Use bdv-teach/);
     assert.match(next, /Location: \/example\/target/);
     assert.equal(completion, 'Ready to use.');
-    flow.complete('install', plan, 'global', '/irrelevant', ['skill/bdv-teach']);
+    flow.complete('install', plan, 'global', '/irrelevant', [skill]);
     assert.match(next, /in your project/);
+    if (id === 'claude-code') {
+      flow.complete('install', plan, 'project', '/example/project', [primary]);
+      assert.match(next, /Run claude --agent solution-architect from \/example\/project/);
+      flow.complete('install', plan, 'global', '/irrelevant', [skill, primary]);
+      assert.match(next, /Run \/bdv-teach\./);
+      assert.match(next, /Run claude --agent solution-architect from your project/);
+    }
   }
 });
 
 test('compatibility preserves every affected field and effect, grouping shared explanations once', async () => {
   const catalog = await loadCatalog('core');
+  const fixture = await loadCatalog('tests/fixtures/core');
+  catalog.set('agent/solution-architect', fixture.get('agent/solution-architect')!);
   const adapter = getAdapter('claude-code');
   const results = [...catalog.values()].map(asset => adapter.check(asset, catalog));
   const formatted = formatCompatibility(results, 160);
@@ -351,7 +363,8 @@ test('progress follows the real operation, finishes before usage guidance, and s
   assert.deepEqual(events, ['start: Installing selected items', 'update: 1']);
   release();
   await applying;
-  flow.complete('install', plan, 'project', '/example/project', ['skill/bdv-teach']);
+  const catalog = await loadCatalog('core');
+  flow.complete('install', plan, 'project', '/example/project', [catalog.get('skill/bdv-teach')!]);
   assert.deepEqual(events, [
     'start: Installing selected items', 'update: 1', `success: ${completionSummary('install', plan)}`,
     'note: Next step', 'outro: Ready to use.',
@@ -453,7 +466,7 @@ test('CLI argument and selection errors name the cause, give a fix, and never mu
     { name: 'ambiguous flag value', args: ['--agent', '--yes'], patterns: [/Missing or invalid value for --agent/, /--agent=<value>/] },
     { name: 'value on switch', args: ['--yes=maybe'], patterns: [/--yes does not take a value/, /Pass --yes without/] },
     { name: 'value on verbose switch', args: ['--verbose=maybe'], patterns: [/--verbose does not take a value/, /Pass --verbose without/] },
-    { name: 'unsupported explicit item', args: [...flags, '--only', 'agent/solution-architect'],
+    { name: 'unsupported explicit item', args: [...flags, '--source', path.resolve('tests/fixtures'), '--only', 'agent/solution-architect'],
       patterns: [/unsupported assets for --agent claude-code: agent\/solution-architect/, /Remove the unsupported --only entries/, /--compatible-only/],
       absent: /use --only or --compatible-only/ },
     { name: 'missing kind prefix', args: [...flags, '--only', 'bdv-teach'],

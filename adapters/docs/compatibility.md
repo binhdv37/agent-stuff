@@ -1,7 +1,7 @@
 # Tương thích adapter
 
-Trạng thái dưới đây là implementation hiện tại: OpenCode/Claude Code revision **5**,
-Codex revision **4**, Pi revision **1**, core contract **7**, YAML schema **1**. Supported mapping không đồng nghĩa workflow đã
+Trạng thái dưới đây là implementation hiện tại: OpenCode revision **5**,
+Claude Code revision **6**, Codex revision **4**, Pi revision **1**, core contract **7**, YAML schema **1**. Supported mapping không đồng nghĩa workflow đã
 verified; kết quả từng stuff nằm ở [verification](../../verification/README.md).
 
 ## Hỗ trợ
@@ -10,7 +10,7 @@ verified; kết quả từng stuff nằm ở [verification](../../verification/R
 |---|---|---|---|
 | OpenCode V2 | Skills/resources, display_name, tắt tự gọi skill | Command riêng inline skill | Primary và delegated, không policy hoặc policy được mapping |
 | Codex | Skills/resources, UI metadata, invocation policy | Dùng skill tương ứng; command riêng unsupported | Unsupported |
-| Claude Code | Skills/resources, slash entry, invocation policy | Dùng skill slash command; command riêng unsupported | Delegated không policy hoặc policy chỉ đọc được mapping; primary và policy khác unsupported |
+| Claude Code | Skills/resources, slash entry, invocation policy | Dùng skill slash command; command riêng unsupported | Primary và delegated, không policy hoặc policy chỉ đọc; primary có thể hỏi user |
 | Pi 1.5.2 | Skills/resources, tắt tự gọi skill | Prompt templates inline workflow không resources/placeholder | Unsupported |
 
 Unsupported ở đây phản ánh adapter, không khẳng định harness thiếu capability.
@@ -71,17 +71,18 @@ configuration, chưa có model run V2 chứng minh runtime enforcement hoặc wo
 
 ## Agent policy Claude Code
 
-Revision 5 render delegated agent thành `.claude/agents/<id>.md` ở project hoặc
-`~/.claude/agents/<id>.md` ở global. Agent không policy không có tools allowlist,
-disallowedTools hoặc permissionMode; quyền/tools theo harness và môi trường.
-Với policy tường minh, chỉ hỗ trợ workspace_read allow; workspace_write, shell,
-questions và delegation deny, không write_paths/delegation_targets/resources.
-Subset này giữ `tools: [Read, Glob, Grep]`; tổ hợp khác vẫn bị chặn.
+Revision 6 render primary và delegated agents vào `.claude/agents/<id>.md` ở
+project hoặc `~/.claude/agents/<id>.md` ở global. Chạy primary agent bằng
+`claude --agent <id>`. Agent không khai báo policy dùng quyền theo harness và môi trường.
 
-Bỏ policy không bảo đảm read-only hay cho phép mọi tool. Policy rỗng vẫn deny mặc
-định và Claude Code chặn vì không cho đọc. Codex agent vẫn unsupported; skills
-đơn lẻ có thể render nhưng không chứng minh workflow có đủ helper.
-Mapping và installation checks không đồng nghĩa owner-tested workflow.
+Policy tường minh yêu cầu `workspace_read: allow`, `workspace_write: deny`,
+`shell: deny`, `delegation: deny`; `write_paths` và `delegation_targets` phải rỗng.
+Allowlist gồm `Read`, `Glob`, `Grep`. `questions: allow` chỉ hỗ trợ cho primary
+agent và thêm `AskUserQuestion`; delegated agent yêu cầu `questions: deny`.
+Agent resources và tổ hợp policy khác bị chặn, kể cả policy rỗng vì mặc định cấm đọc.
+
+Repository tests kiểm file, allowlist và cài đặt `solution-architect` ở cả hai
+scope. Chưa chạy Claude Code CLI để kiểm quyền thực tế hoặc workflow.
 
 ## Phạm vi bằng chứng
 

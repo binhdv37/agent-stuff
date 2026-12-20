@@ -4,7 +4,7 @@ import { homedir } from 'node:os';
 import { mkdir, writeFile, lstat, stat } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
-import { loadCatalog, resolveSelection, inside, assertNoSymlinks } from '../../core/src/index.js';
+import { loadCatalog, resolveSelection, inside, assertNoSymlinks, type Asset } from '../../core/src/index.js';
 import { getAdapter, adapterIds } from '../../adapters/index.js';
 import { applyInstall, planInstall, planUninstall, readManifest, inspectInstallation, recoverInstall, targetContext, validateOutputs, type Plan } from './installation/index.js';
 import { Cancelled, InteractiveFlow, catalogItems, formatList, formatStatus, formatCompatibility, formatPreview } from './prompts.js';
@@ -211,7 +211,7 @@ async function main(): Promise<void> {
     }
     let plan: Plan;
     let limited = false;
-    let selectedKeys: string[] = [];
+    let selectedAssets: Asset[] = [];
     if (command === 'uninstall') {
       if (values.only) {
         const installed = await readManifest(context!);
@@ -282,7 +282,11 @@ async function main(): Promise<void> {
           console.log('New companions are suggestions only during update. Run install to add them.');
         }
         limited = selected.some(a => adapter.check(a, catalog).status === 'limited');
-        selectedKeys = (keys ?? selected.map(a => a.key)).filter(key => selected.some(a => a.key === key));
+        const selectedByKey = new Map(selected.map(asset => [asset.key, asset]));
+        selectedAssets = (keys ?? [...selectedByKey.keys()]).flatMap(key => {
+          const asset = selectedByKey.get(key);
+          return asset ? [asset] : [];
+        });
         const files = selected.flatMap(a => adapter.render(a, catalog));
         if (!files.length && !removed.length) throw new Error(`No compatible assets selected for --agent ${agent}.\nRun \`agent-stuff list\` and choose supported items with --only, or choose another --agent.`);
         validateOutputs(files, adapter.id);
@@ -322,7 +326,7 @@ async function main(): Promise<void> {
     if (!values.yes) { if (flow) await flow.confirm('Apply these changes?'); else missing('--yes'); }
     if (flow) {
       await flow.apply(command, plan, () => applyInstall(plan));
-      flow.complete(command, plan, scope, project, selectedKeys);
+      flow.complete(command, plan, scope, project, selectedAssets);
     } else {
       await applyInstall(plan);
       console.log(`${command} complete`);

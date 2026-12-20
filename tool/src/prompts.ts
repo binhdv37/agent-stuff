@@ -410,17 +410,24 @@ export class InteractiveFlow {
     });
   }
 
-  complete(command: string, plan: Plan, scope: string | undefined, project: string, selectedKeys: string[]): void {
+  complete(command: string, plan: Plan, scope: string | undefined, project: string, selectedAssets: Asset[]): void {
     if (command === 'install') {
-      const key = selectedKeys.find(k => k.startsWith('skill/')) ?? selectedKeys[0];
-      const [kind, id] = key?.split('/') ?? [];
+      const definition = (selectedAssets.find(asset => asset.definition.kind === 'skill') ?? selectedAssets[0])?.definition;
+      const { kind, id } = definition ?? {};
       const tool = harnessNames[plan.context.adapter];
       const location = scope === 'project' ? path.resolve(project) : 'your project';
       const next = kind === 'skill' && plan.context.adapter === 'pi' ? `Run /skill:${id}. If Pi is already open, run /reload first.`
         : kind === 'agent' ? `Select the ${id} agent.`
         : kind === 'command' || (kind === 'skill' && plan.context.adapter === 'claude-code') ? `Run /${id}.`
         : `Ask: Use ${id} to help with your task.`;
-      this.ui.note(`Location: ${plan.context.target}\n\nOpen ${tool} in ${location}.\n${next}`, 'Next step');
+      const primaryLaunch = plan.context.adapter === 'claude-code' && definition?.kind === 'agent' && definition.role === 'primary';
+      const guidance = primaryLaunch ? [] : [`Open ${tool} in ${location}.\n${next}`];
+      if (plan.context.adapter === 'claude-code') {
+        for (const { definition: item } of selectedAssets) {
+          if (item.kind === 'agent' && item.role === 'primary') guidance.push(`Run claude --agent ${item.id} from ${location}.`);
+        }
+      }
+      this.ui.note(`Location: ${plan.context.target}\n\n${guidance.join('\n')}`, 'Next step');
       this.ui.outro('Ready to use.');
     } else {
       this.ui.outro(`Location: ${plan.context.target}`);

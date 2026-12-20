@@ -168,8 +168,8 @@ test('unchanged output bytes and all paths retain the historical refactor baseli
   const additions = new Set(['skill/bdv-code-review', 'agent/bdv-reviewer',
     'skill/bdv-implement', 'agent/bdv-implementer', 'agent/bdv-review-refuter',
     'skill/bdv-aip-rest']);
-  // Claude Code delegated-agent mapping was introduced after the refactor baseline.
-  const newMappings = new Set(['claude-code:agent/bdv-plan-reviewer']);
+  // Claude Code agent mappings added after the baseline have separate tests.
+  const newMappings = new Set(['claude-code:agent/bdv-plan-reviewer', 'claude-code:agent/solution-architect']);
   // Pi is a new adapter, not a revision of the historical three-adapter output.
   // Its native files and bytes are asserted independently in pi.test.ts.
   const current = outputs.filter(output => output.adapter !== 'pi' && !additions.has(output.asset) && !newMappings.has(`${output.adapter}:${output.asset}`));

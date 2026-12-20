@@ -39,7 +39,7 @@ complete machine-readable output.
 |---|---|---|---|
 | OpenCode V2 | Supported, including display names and automatic invocation control | Separate commands | Primary and delegated agents, including implementation helpers |
 | Codex | Supported, including native invocation policy | Use the corresponding skills | Not mapped by this adapter |
-| Claude Code | Supported, also available as slash commands | Use skill slash commands | Not mapped by this adapter |
+| Claude Code | Supported, also available as slash commands | Use skill slash commands | Primary and delegated agents, including read-only Solution Architect |
 | Pi | Skills/resources with automatic invocation control | Native prompt templates for resource-free workflows without argument placeholders | Not mapped by this adapter |
 
 Support describes the current adapters. The installer shows compatibility
@@ -105,6 +105,11 @@ For other skills, explicitly name the workflow and describe the target or outcom
 you want. Most skills require explicit invocation; check the selected skill's
 `definition.yaml` for its activation policy. Claude Code also exposes skills as
 slash commands; OpenCode supports separately defined commands.
+
+For Claude Code, install `agent/solution-architect`, then start a new session
+with `claude --agent solution-architect`. For a project install, run it from the
+target project. Solution Architect can read the workspace and ask structured
+questions. Its tool list excludes writes, shell commands, and delegation.
 
 For Pi (baseline 1.5.2), invoke a skill with `/skill:<id>`, for example
 `/skill:bdv-handoff Finish the API migration.` Run `/reload`
