@@ -71,7 +71,7 @@ test('fingerprints track installed resources and declared dependencies rather th
   assert.notEqual(fingerprint(catalog, 'command/example', 'opencode'), command);
   assert.notEqual(fingerprint(catalog, 'agent/test-coordinator', 'opencode'), agent);
   assert.throws(() => fingerprint(catalog, 'skill/missing', 'codex'), /Unknown asset/);
-  assert.throws(() => fingerprint(catalog, 'agent/bdv-reviewer', 'codex'), /unsupported mapping/);
+  assert.throws(() => fingerprint(catalog, 'agent/solution-architect', 'codex'), /unsupported mapping/);
 });
 
 test('changed output and unsupported mappings do not rewrite owner history or imply a fresh success', async t => {
@@ -88,7 +88,7 @@ test('changed output and unsupported mappings do not rewrite owner history or im
   assert.match(report([row]), /Changed since test/);
   assert.equal(await readFile(path.join(source, 'verification/owner-tests.yaml'), 'utf8'), original);
   await save(source, [{ ...record, result: 'has-issues', notes: 'Review | needs work\n<script>' },
-    { ...record, asset: 'agent/bdv-reviewer', result: 'needs-retest' }]);
+    { ...record, asset: 'agent/solution-architect', result: 'needs-retest' }]);
   const rows = await inspect(source);
   assert.equal(rows[1]!.compatibility, 'unsupported');
   assert.equal(rows[1]!.stale, true);

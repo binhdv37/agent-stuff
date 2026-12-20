@@ -152,6 +152,12 @@ ghi npm cache path. Version/source mới vẫn được commit khi file contents
 Một installation dùng một catalog, không lưu source riêng từng asset. Manifest cũ
 và adapter revision 1 vẫn đọc được; uninstall/recover không cần source còn tồn tại.
 
+Codex lưu skill trong `.agents/skills/` và agent trong `.codex/agents/`, dưới
+project hoặc home theo scope. Một manifest và journal theo dõi cả hai thư mục.
+`target` vẫn là `.agents` để đọc manifest skill cũ. File `agents/<id>.toml` của
+Codex được định tuyến đến `.codex`. Preview và `status` hiển thị đích agent khi
+có agent liên quan; `status --json` có thêm `agent_target` cho file agent đã cài.
+
 Conflict phân biệt file đã sửa từ lúc cài, file unmanaged có sẵn (kể cả cùng nội
 dung), hoặc path được ghi dưới owner khác. Preview nêu nguyên nhân, item, path tương
 đối với target và cách xử lý. Một conflict chặn toàn bộ selection: không đổi file

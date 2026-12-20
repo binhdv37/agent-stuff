@@ -29,8 +29,8 @@ và effect cho các thông tin không làm đổi trạng thái support.
 - `limited`: khác biệt được công khai; consumer phải xin chấp nhận trước apply.
 - `unsupported`: mất yêu cầu bắt buộc; render bị chặn.
 
-`defineAdapter` guard cả check/render, kể cả gọi render trực tiếp. OpenCode/Claude Code
-revision 5 và Codex revision 4 và Pi revision 1 hiểu core contract 7, definition schema 1 và
+`defineAdapter` guard cả check/render, kể cả gọi render trực tiếp. OpenCode revision 5,
+Claude Code revision 6, Codex revision 5 và Pi revision 1 hiểu core contract 7, definition schema 1 và
 vocabulary kind/field đã pin. `install_with` do installer xử lý, không render vào
 native config hoặc cấp quyền. Mismatch báo
 AdapterContractError với expected/actual. Unknown field bị chặn; field có mặt nhưng
@@ -38,7 +38,9 @@ chưa mapping: metadata có thể là notice hoặc limited theo contract core;
 content/behavior/enforcement unsupported.
 Agent không có policy được OpenCode/Claude Code render không kèm permission
 overrides; quyền do harness/môi trường. Policy đã khai báo vẫn bắt buộc bảo toàn.
-Codex agent vẫn unsupported. Optional không có nghĩa được phép bỏ giá trị đã khai báo.
+Codex map delegated agents không policy. `agentDirectory` khai báo thư mục native
+riêng cho agent; installer định tuyến file theo loại asset. Optional không có
+nghĩa được phép bỏ giá trị đã khai báo.
 
 AdapterImplementation khai báo mappedFields theo kind; native check xử lý thêm tổ
 hợp field. readContract tùy chọn cho consumer/tests cung cấp contract. Guard không

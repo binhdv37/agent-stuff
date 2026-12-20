@@ -125,13 +125,11 @@ for (const scope of ['project', 'global'] as const) test(`Pi CLI lifecycle prote
   assert.match(run('install', ...install, '--dry-run'), /Info:/);
   await assert.rejects(access(context.target));
   await assert.rejects(access(context.manifest));
-  for (const harness of ['codex', 'pi'] as const) {
-    for (const asset of ['skill/bdv-code-review', 'skill/bdv-implement']) {
-      assert.throws(() => run('install', '--agent', harness, '--scope', scope, '--project', project,
-        '--source', path.resolve('.'), '--only', asset, '--yes'), /unsupported assets.*agent\/bdv-/);
-    }
-    await assert.rejects(access((await targetContext(scope, project, home, harness)).manifest));
+  for (const asset of ['skill/bdv-code-review', 'skill/bdv-implement']) {
+    assert.throws(() => run('install', ...destination,
+      '--source', path.resolve('.'), '--only', asset, '--yes'), /unsupported assets.*agent\/bdv-/);
   }
+  await assert.rejects(access(context.manifest));
   const unmanaged = path.join(context.target, 'prompts/bdv-change-report.md');
   await mkdir(path.dirname(unmanaged), { recursive: true });
   await writeFile(unmanaged, 'unmanaged command');

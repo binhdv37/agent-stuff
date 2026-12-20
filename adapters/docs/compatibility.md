@@ -1,7 +1,7 @@
 # Tương thích adapter
 
 Trạng thái dưới đây là implementation hiện tại: OpenCode revision **5**,
-Claude Code revision **6**, Codex revision **4**, Pi revision **1**, core contract **7**, YAML schema **1**. Supported mapping không đồng nghĩa workflow đã
+Claude Code revision **6**, Codex revision **5**, Pi revision **1**, core contract **7**, YAML schema **1**. Supported mapping không đồng nghĩa workflow đã
 verified; kết quả từng stuff nằm ở [verification](../../verification/README.md).
 
 ## Hỗ trợ
@@ -9,7 +9,7 @@ verified; kết quả từng stuff nằm ở [verification](../../verification/R
 | Harness | Skills | Commands | Agents |
 |---|---|---|---|
 | OpenCode V2 | Skills/resources, display_name, tắt tự gọi skill | Command riêng inline skill | Primary và delegated, không policy hoặc policy được mapping |
-| Codex | Skills/resources, UI metadata, invocation policy | Dùng skill tương ứng; command riêng unsupported | Unsupported |
+| Codex | Skills/resources, UI metadata, invocation policy | Dùng skill tương ứng; command riêng unsupported | Delegated, kế thừa quyền của phiên cha |
 | Claude Code | Skills/resources, slash entry, invocation policy | Dùng skill slash command; command riêng unsupported | Primary và delegated, không policy hoặc policy chỉ đọc; primary có thể hỏi user |
 | Pi 1.5.2 | Skills/resources, tắt tự gọi skill | Prompt templates inline workflow không resources/placeholder | Unsupported |
 
@@ -20,6 +20,7 @@ thay đổi native permissions. Compatibility của từng companion vẫn đư�
 | Field đã khai báo nhưng chưa mapping | Hệ quả |
 |---|---|
 | Codex skill: argument_hint | Báo notice cho input hint bị bỏ |
+| Codex agent: display_name, short_description | Báo limited cho metadata hiển thị bị bỏ |
 | Pi skill: display_name, short_description, argument_hint | Báo notice cho metadata bị bỏ |
 | Pi command: display_name, short_description | Báo limited |
 | Claude Code skill: display_name, short_description | Báo notice cho metadata bị bỏ |
@@ -68,6 +69,17 @@ catch-all deny trước exceptions. `edit` kiểm ghi/sửa/patch, `shell` kiể
 OpenCode 2.2.7 đã nạp role và ordered permissions ở project/global qua API,
 kể cả scoped writes và restricted delegation trong fixtures. Đây là kiểm
 configuration, chưa có model run V2 chứng minh runtime enforcement hoặc workflow.
+
+## Codex agents
+
+Revision 5 map delegated agents không policy hoặc resources sang TOML trong
+`.codex/agents/` ở project và `~/.codex/agents/` ở global. Các agent
+`bdv-implementer`, `bdv-reviewer` và `bdv-review-refuter` kế thừa quyền của phiên
+cha. Primary agents như `solution-architect` và agent có policy tường minh bị
+chặn vì mapping này không bảo toàn role primary hoặc quyền riêng.
+
+Repository tests kiểm hai bundle `bdv-code-review` và `bdv-implement` ở cả hai
+scope. Việc Codex thực sự giao việc cho helper thuộc owner testing.
 
 ## Agent policy Claude Code
 

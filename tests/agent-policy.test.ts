@@ -126,7 +126,9 @@ test('omitted policy is preserved while empty and partial policies retain deny d
         assert.ok(metadata.permissions.some((rule: { action: string; effect: string }) => rule.action === 'read' && rule.effect === ('workspace_read' in policy ? 'allow' : 'deny')));
       } else assert.deepEqual(metadata.tools, ['Read', 'Glob', 'Grep']);
     }
-    assert.equal(getAdapter('codex').check(asset, catalog).status, 'unsupported');
+    const codex = getAdapter('codex').check(asset, catalog);
+    assert.equal(codex.status, policy === undefined ? 'supported' : 'unsupported');
+    if (policy !== undefined) assert.deepEqual(codex.issues.map(issue => issue.field), ['policy']);
   }
 });
 

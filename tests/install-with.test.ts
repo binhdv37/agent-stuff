@@ -9,6 +9,7 @@ import * as prompts from '@clack/prompts';
 import { loadCatalog, resolveSelection, selectAssets } from '../core/src/index.js';
 import { InteractiveFlow } from '../tool/src/prompts.js';
 import { getAdapter } from '../adapters/index.js';
+import { readManifest, targetContext } from '../tool/src/installation/index.js';
 
 async function temporary(t: { after: (fn: () => Promise<void>) => void }) {
   const root = await realpath(await mkdtemp(path.join(tmpdir(), 'agent-stuff-companions-')));
@@ -60,6 +61,102 @@ test('interactive companions default to included and can all be deselected', asy
   });
   assert.deepEqual(await flow.companions(items, catalog, getAdapter('opencode')), []);
 });
+
+for (const scope of ['project', 'global'] as const) {
+  test(`Codex installs skill and agent companions together in ${scope} scope`, async t => {
+    const root = await temporary(t);
+    const home = path.join(root, 'home');
+    const project = path.join(root, 'project');
+    await mkdir(home);
+    await mkdir(project);
+    await cp('core', path.join(root, 'core'), { recursive: true });
+    const base = scope === 'project' ? project : home;
+    const otherBase = scope === 'project' ? home : project;
+    const flags = ['--agent', 'codex', '--scope', scope, '--project', project];
+    const source = ['--source', root];
+    const selection = ['--only', 'skill/bdv-code-review', '--only', 'skill/bdv-implement'];
+    const run = (command: string, ...args: string[]) => spawnSync(process.execPath,
+      [path.resolve('dist/tool/src/cli.js'), command, ...flags, ...args], { encoding: 'utf8', env: { ...process.env, HOME: home } });
+    const context = await targetContext(scope, project, home, 'codex');
+    assert.equal(context.target, path.join(base, '.agents'));
+    assert.equal(context.agentTarget, path.join(base, '.codex'));
+    const install = (...args: string[]) => {
+      const result = run('install', ...source, ...args);
+      assert.equal(result.status, 0, result.stdout + result.stderr);
+      return result.stdout;
+    };
+
+    install('--only', 'skill/bdv-handoff', '--yes');
+    const legacy = { ...(await readManifest(context))!, adapter_version: 4 };
+    await writeFile(context.manifest, JSON.stringify(legacy));
+    const preview = install(...selection, '--dry-run', '--verbose');
+    assert.ok(preview.includes(`Target: ${context.target}`));
+    assert.ok(preview.includes(`Agent target: ${context.agentTarget}`));
+    assert.match(preview, /create  skills\/bdv-code-review\/SKILL\.md/);
+    assert.match(preview, /create  \.codex\/agents\/bdv-implementer\.toml/);
+    assert.deepEqual(await readManifest(context), legacy);
+
+    const reviewer = path.join(context.agentTarget!, 'agents/bdv-reviewer.toml');
+    const reviewSkill = path.join(context.target, 'skills/bdv-code-review/SKILL.md');
+    await mkdir(path.dirname(reviewer), { recursive: true });
+    await writeFile(reviewer, 'name = "user-agent"\n');
+    const blocked = run('install', ...source, ...selection, '--yes');
+    assert.equal(blocked.status, 1);
+    assert.match(blocked.stdout, /Conflict: \.codex\/agents\/bdv-reviewer\.toml/);
+    await assert.rejects(readFile(reviewSkill), { code: 'ENOENT' });
+    assert.equal(await readFile(reviewer, 'utf8'), 'name = "user-agent"\n');
+    assert.deepEqual(await readManifest(context), legacy);
+    await rm(reviewer);
+
+    install(...selection, '--yes');
+    const catalog = await loadCatalog(path.join(root, 'core'));
+    const records = (await readManifest(context))!.files;
+    assert.deepEqual(records.filter(record => record.asset.startsWith('agent/')).map(record => record.asset).sort(),
+      ['agent/bdv-implementer', 'agent/bdv-review-refuter', 'agent/bdv-reviewer']);
+    for (const record of records) {
+      const target: string = record.asset.startsWith('agent/') ? context.agentTarget : context.target;
+      const content = await readFile(path.join(target, record.path), 'utf8');
+      if (record.asset.startsWith('agent/')) {
+        const definition = catalog.get(record.asset)!;
+        const fields = Object.fromEntries(content.trimEnd().split('\n').map(line => {
+          const [key, value] = line.split(/ = (.*)/s);
+          return [key, JSON.parse(value!)];
+        }));
+        assert.deepEqual(fields, { name: definition.definition.id, description: definition.definition.description,
+          developer_instructions: definition.body });
+      }
+    }
+    await assert.rejects(readFile(path.join(otherBase, '.codex/agents/bdv-reviewer.toml')), { code: 'ENOENT' });
+    await assert.rejects(readFile(path.join(base, '.codex/config.toml')), { code: 'ENOENT' });
+    const status = JSON.parse(run('status', '--json').stdout).installations[0];
+    assert.equal(status.agent_target, context.agentTarget);
+    assert.ok(status.files.every((entry: { status: string }) => entry.status === 'unchanged'));
+
+    const architect = run('install', ...source, '--only', 'agent/solution-architect', '--yes');
+    assert.equal(architect.status, 1);
+    assert.match(architect.stderr, /Selection contains unsupported assets.*solution-architect/);
+    await assert.rejects(readFile(path.join(context.agentTarget!, 'agents/solution-architect.toml')), { code: 'ENOENT' });
+
+    const skillPath = path.join(root, 'core/skills/bdv-handoff/instructions.md');
+    const agentPath = path.join(root, 'core/agents/bdv-reviewer/instructions.md');
+    for (const file of [skillPath, agentPath]) {
+      await writeFile(file, `${await readFile(file, 'utf8')}\nUpdate marker.\n`);
+    }
+    const updated = run('update', '--yes');
+    assert.equal(updated.status, 0, updated.stdout + updated.stderr);
+    assert.match(await readFile(reviewer, 'utf8'), /Update marker/);
+    assert.match(await readFile(path.join(context.target, 'skills/bdv-handoff/SKILL.md'), 'utf8'), /Update marker/);
+
+    const untracked = path.join(context.agentTarget!, 'agents/personal.toml');
+    await writeFile(untracked, 'name = "personal"\n');
+    const removal = run('uninstall', '--yes');
+    assert.equal(removal.status, 0, removal.stdout + removal.stderr);
+    await assert.rejects(readFile(reviewer), { code: 'ENOENT' });
+    await assert.rejects(readFile(reviewSkill), { code: 'ENOENT' });
+    assert.equal(await readFile(untracked, 'utf8'), 'name = "personal"\n');
+    assert.deepEqual((await readManifest(context))!.files, []);
+  });
+}
 
 for (const scope of ['project', 'global']) {
   test(`CLI companion selection and lifecycle preserve partial choices in ${scope} scope`, async t => {
@@ -147,7 +244,7 @@ test('retired planning agents leave the catalog and are removed only by a confir
 test('unsupported companions are visible and partial builds require an explicit choice', async t => {
   const root = await temporary(t);
   const run = (...args: string[]) => spawnSync(process.execPath, [path.resolve('dist/tool/src/cli.js'), ...args], { encoding: 'utf8' });
-  for (const agent of ['codex']) {
+  for (const agent of ['pi']) {
     const args = ['build', '--agent', agent, '--source', '.', '--only', 'skill/bdv-implement', '--out', path.join(root, agent), '--dry-run'];
     const blocked = run(...args);
     assert.equal(blocked.status, 1);

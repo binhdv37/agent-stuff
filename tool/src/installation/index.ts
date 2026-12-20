@@ -18,7 +18,7 @@ const manifestSchema = z.discriminatedUnion('schema_version', [
   z.strictObject({ ...manifestFields, schema_version: z.literal(2), source: packageSourceSchema }),
 ]);
 export type Manifest = z.infer<typeof manifestSchema>;
-export type Context = { adapter: AdapterId; target: string; manifest: string };
+export type Context = { adapter: AdapterId; target: string; agentTarget?: string; manifest: string };
 export type Conflict = { reason: 'modified' | 'unmanaged' } | { reason: 'other-asset'; owner: string };
 export type Change = { asset: string; path: string; content: Buffer | null; before: Buffer | null } & (
   { action: 'create' | 'update' | 'unchanged' | 'remove' } | { action: 'conflict'; conflict: Conflict }
@@ -28,7 +28,9 @@ export type Plan = { context: Context; changes: Change[]; previousManifest: Buff
 export async function targetContext(scope: string, project: string, home: string, adapter: AdapterId = 'opencode'): Promise<Context> {
   if (scope !== 'global' && scope !== 'project') throw new Error('Scope must be global or project');
   const base = await realpath(scope === 'global' ? home : project);
-  return { adapter, target: path.join(base, getAdapter(adapter).directories[scope]),
+  const spec = getAdapter(adapter);
+  return { adapter, target: path.join(base, spec.directories[scope]),
+    ...(spec.agentDirectory ? { agentTarget: path.join(base, spec.agentDirectory) } : {}),
     // Scope is part of the state path, including when the project happens to be the home directory.
     manifest: path.join(base, `.agent-stuff/installations/${scope}/${adapter}.json`) };
 }
@@ -46,8 +48,14 @@ function ownedPath(asset: string, file: string, adapter: AdapterId): void {
   assetKey.parse(asset); relativePath.parse(file);
   const [kind, id] = asset.split('/');
   const valid = kind === 'skill' ? file.startsWith(`skills/${id}/`)
+    : kind === 'agent' && adapter === 'codex' ? file === `agents/${id}.toml`
     : file === `${kind === 'command' && adapter === 'pi' ? 'prompts' : `${kind}s`}/${id}.md`;
   if (!valid) throw new Error(`Path does not belong to ${asset}: ${file}`);
+}
+
+function installedPath(context: Context, file: { asset: string; path: string }): string {
+  const target = file.asset.startsWith('agent/') ? context.agentTarget ?? context.target : context.target;
+  return inside(target, file.path);
 }
 export function validateOutputs(files: OutputFile[], adapter: AdapterId = 'opencode'): void {
   const seen = new Set<string>();
@@ -74,7 +82,7 @@ export async function readManifest(context: Context): Promise<Manifest | null> {
 }
 
 export type InstallationStatus = {
-  agent: AdapterId; target: string; manifest: string; installed: boolean;
+  agent: AdapterId; target: string; agent_target?: string; manifest: string; installed: boolean;
   source: Source | null; adapter_version: number | null; assets: string[];
   files: { asset: string; path: string; status: 'unchanged' | 'modified' | 'missing' | 'unreadable'; error: string | null }[];
   error: string | null;
@@ -94,9 +102,10 @@ export async function inspectInstallation(context: Context): Promise<Installatio
   result.source = manifest.source;
   result.adapter_version = manifest.adapter_version;
   result.assets = [...new Set(manifest.files.map(file => file.asset))].sort();
+  if (context.agentTarget && result.assets.some(asset => asset.startsWith('agent/'))) result.agent_target = context.agentTarget;
   for (const file of manifest.files) {
     try {
-      const content = await readOptional(inside(context.target, file.path));
+      const content = await readOptional(installedPath(context, file));
       result.files.push({ asset: file.asset, path: file.path,
         status: content === null ? 'missing' : hash(content) === file.hash ? 'unchanged' : 'modified', error: null });
     } catch (error) {
@@ -112,7 +121,6 @@ const encodedManifest = (manifest: Manifest): Buffer => Buffer.from(JSON.stringi
 
 export async function planInstall(context: Context, files: OutputFile[], source: Source, removeAssets: string[] = []): Promise<Plan> {
   validateOutputs(files, context.adapter);
-  await assertNoSymlinks(context.target);
   if (await readOptional(journalPath(context))) throw new Error('Interrupted transaction found; run recover first');
   const previousManifest = await readOptional(context.manifest);
   const previous = previousManifest ? parseManifest(previousManifest, context) : null;
@@ -121,7 +129,7 @@ export async function planInstall(context: Context, files: OutputFile[], source:
   const wanted = new Set(files.map(f => f.path));
   const changes: Change[] = [];
   for (const file of files) {
-    const before = await readOptional(inside(context.target, file.path));
+    const before = await readOptional(installedPath(context, file));
     const tracked = old.get(file.path);
     const conflict: Conflict | undefined = tracked && tracked.asset !== file.asset
       ? { reason: 'other-asset', owner: tracked.asset }
@@ -139,7 +147,7 @@ export async function planInstall(context: Context, files: OutputFile[], source:
   const records = new Map(old);
   for (const file of old.values()) {
     if (!selected.has(file.asset) || wanted.has(file.path)) continue;
-    const before = await readOptional(inside(context.target, file.path));
+    const before = await readOptional(installedPath(context, file));
     changes.push({ ...file, before, content: null,
       ...(before !== null && hash(before) !== file.hash
         ? { action: 'conflict' as const, conflict: { reason: 'modified' as const } }
@@ -244,13 +252,13 @@ function parseJournal(bytes: Buffer, context: Context): Journal {
 async function rollback(context: Context, journal: Journal): Promise<void> {
   // Preflight all paths before restoring anything. External edits are never overwritten.
   for (const change of journal.changes) {
-    const current = await readOptional(inside(context.target, change.path));
+    const current = await readOptional(installedPath(context, change));
     if (!same(current, decode(change.before)) && !same(current, decode(change.after))) {
       throw new Error(`Recovery conflict: ${change.path}; journal retained for inspection`);
     }
   }
   for (const change of [...journal.changes].reverse()) {
-    const destination = inside(context.target, change.path);
+    const destination = installedPath(context, change);
     const current = await readOptional(destination);
     if (same(current, decode(change.before))) continue;
     if (!same(current, decode(change.after))) throw new Error(`Recovery conflict: ${change.path}`);
@@ -269,7 +277,7 @@ export async function applyInstall(plan: Plan, onProgress?: (completed: number) 
     if (await readOptional(journalPath(context))) throw new Error('Interrupted transaction found; run recover first');
     if (!same(await readOptional(context.manifest), plan.previousManifest)) throw new Error('Manifest changed since preview; run again');
     for (const change of plan.changes) {
-      if (!same(await readOptional(inside(context.target, change.path)), change.before)) throw new Error(`File changed since preview: ${change.path}`);
+      if (!same(await readOptional(installedPath(context, change)), change.before)) throw new Error(`File changed since preview: ${change.path}`);
     }
     if (plan.changes.every(c => c.action === 'unchanged') && same(plan.previousManifest, encodedManifest(plan.nextManifest))) return;
     const journal: Journal = { version: 1, target: context.target, adapter: context.adapter,
@@ -281,7 +289,7 @@ export async function applyInstall(plan: Plan, onProgress?: (completed: number) 
     try {
       let completed = 0;
       for (const change of journal.changes) {
-        const destination = inside(context.target, change.path);
+        const destination = installedPath(context, change);
         if (!same(await readOptional(destination), decode(change.before))) throw new Error(`File changed during install: ${change.path}`);
         if (change.after === null) { if (change.before !== null) await removeFile(destination); }
         else await atomicWrite(destination, decode(change.after)!);

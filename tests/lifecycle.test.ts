@@ -81,14 +81,18 @@ test('caught write failure rolls back earlier changes and preserves manifest', a
   await assert.rejects(readFile(`${context.manifest}.journal`), { code: 'ENOENT' });
 });
 
-async function crashInstall(dir: string): Promise<void> {
+async function crashInstall(dir: string, adapter: 'opencode' | 'codex' = 'opencode'): Promise<void> {
   const module = pathToFileURL(path.resolve('dist/tool/src/installation/index.js')).href;
   const script = `import { applyInstall, planInstall, targetContext } from ${JSON.stringify(module)};
-    const context = await targetContext('project', process.argv[1], process.argv[1]);
+    const context = await targetContext('project', process.argv[1], process.argv[1], process.argv[2]);
+    const codex = context.adapter === 'codex';
     const files = [{ asset: 'skill/example', path: 'skills/example/SKILL.md', content: Buffer.from('interrupted') },
-      { asset: 'skill/example', path: 'skills/example/resource.md', content: Buffer.from('resource') }];
-    await applyInstall(await planInstall(context, files, '.'), () => process.kill(process.pid, 'SIGKILL'));`;
-  assert.throws(() => execFileSync(process.execPath, ['--input-type=module', '-e', script, dir], { stdio: 'pipe' }),
+      codex ? { asset: 'agent/example', path: 'agents/example.toml', content: Buffer.from('name = "example"') }
+        : { asset: 'skill/example', path: 'skills/example/resource.md', content: Buffer.from('resource') }];
+    await applyInstall(await planInstall(context, files, '.'), completed => {
+      if (completed === (codex ? 2 : 1)) process.kill(process.pid, 'SIGKILL');
+    });`;
+  assert.throws(() => execFileSync(process.execPath, ['--input-type=module', '-e', script, dir, adapter], { stdio: 'pipe' }),
     (error: unknown) => (error as { signal: string }).signal === 'SIGKILL');
 }
 
@@ -102,6 +106,22 @@ test('actual process interruption is recovered using persistent backups', async 
   assert.match(await recoverInstall(context), /rolled back/);
   assert.equal(await readFile(path.join(context.target, file().path), 'utf8'), 'initial');
   assert.match(await recoverInstall(context), /No interrupted/);
+});
+
+test('Codex recovery rolls back skill and agent changes together', async t => {
+  const dir = await temporary(t);
+  const context = await targetContext('project', dir, dir, 'codex');
+  await applyInstall(await planInstall(context, [file()], '.'));
+  const skill = path.join(context.target, file().path);
+  const agent = path.join(context.agentTarget!, 'agents/example.toml');
+  const before = await readManifest(context);
+  await crashInstall(dir, 'codex');
+  assert.equal(await readFile(skill, 'utf8'), 'interrupted');
+  assert.equal(await readFile(agent, 'utf8'), 'name = "example"');
+  assert.match(await recoverInstall(context), /rolled back/);
+  assert.equal(await readFile(skill, 'utf8'), 'initial');
+  await assert.rejects(readFile(agent), { code: 'ENOENT' });
+  assert.deepEqual(await readManifest(context), before);
 });
 
 test('recovery preserves edits made after a crash and retains journal', async t => {

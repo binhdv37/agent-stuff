@@ -21,9 +21,7 @@ for (const scope of ['project', 'global'] as const) for (const harness of ['open
     const adapter = getAdapter(harness);
     assert.equal(adapter.check(skill, catalog).status, 'supported');
     assert.equal(adapter.check(helper, catalog).status, 'supported');
-    for (const id of ['codex']) {
-      assert.equal(getAdapter(id).check(helper, catalog).status, 'unsupported');
-    }
+    assert.equal(getAdapter('pi').check(helper, catalog).status, 'unsupported');
     const context = await targetContext(scope, directory, directory, harness);
     assert.equal(context.target, path.join(directory, harness === 'claude-code' ? '.claude' : scope === 'project' ? '.opencode' : '.config/opencode'));
     const files = [skill, helper].flatMap(asset => adapter.render(asset, catalog));

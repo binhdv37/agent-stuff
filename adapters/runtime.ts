@@ -20,7 +20,7 @@ export class AdapterContractError extends Error {
   }
 }
 
-export type AdapterImplementation = Pick<Adapter, 'id' | 'version' | 'directories' | 'supportedContractVersions' | 'check' | 'render'> & {
+export type AdapterImplementation = Pick<Adapter, 'id' | 'version' | 'directories' | 'agentDirectory' | 'supportedContractVersions' | 'check' | 'render'> & {
   /** Fields consumed by validation/rendering, including identity/content paths. */
   mappedFields: Partial<Record<StuffKind, readonly string[]>>;
 };
@@ -97,6 +97,7 @@ export function defineAdapter(implementation: AdapterImplementation, readContrac
     return compatibility(asset, result.reason, issues, notices);
   };
   const adapter: Adapter = { id: spec.id, version: spec.version, directories: Object.freeze({ ...spec.directories }),
+    ...(spec.agentDirectory ? { agentDirectory: spec.agentDirectory } : {}),
     supportedContractVersions: spec.supportedContractVersions, check,
     render(asset, catalog) {
       const result = check(asset, catalog);

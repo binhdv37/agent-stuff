@@ -38,7 +38,7 @@ complete machine-readable output.
 | Tool | Skills | Commands | Agents |
 |---|---|---|---|
 | OpenCode V2 | Supported, including display names and automatic invocation control | Separate commands | Primary and delegated agents, including implementation helpers |
-| Codex | Supported, including native invocation policy | Use the corresponding skills | Not mapped by this adapter |
+| Codex | Supported, including native invocation policy | Use the corresponding skills | Delegated helpers that inherit the parent session’s permissions |
 | Claude Code | Supported, also available as slash commands | Use skill slash commands | Primary and delegated agents, including read-only Solution Architect |
 | Pi | Skills/resources with automatic invocation control | Native prompt templates for resource-free workflows without argument placeholders | Not mapped by this adapter |
 
@@ -105,6 +105,11 @@ For other skills, explicitly name the workflow and describe the target or outcom
 you want. Most skills require explicit invocation; check the selected skill's
 `definition.yaml` for its activation policy. Claude Code also exposes skills as
 slash commands; OpenCode supports separately defined commands.
+
+For Codex, `skill/bdv-code-review` and `skill/bdv-implement` select their helper
+agents by default. Open a new session in the target project after installing and
+ask Codex to use the workflow with its helpers. The helpers inherit the parent
+session’s permissions. The Codex adapter does not install `agent/solution-architect`.
 
 For Claude Code, install `agent/solution-architect`, then start a new session
 with `claude --agent solution-architect`. For a project install, run it from the

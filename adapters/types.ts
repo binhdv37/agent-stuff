@@ -14,6 +14,7 @@ export interface Adapter {
   version: number;
   supportedContractVersions: readonly number[];
   directories: { global: string; project: string };
+  agentDirectory?: string;
   check(asset: Asset, catalog: Map<string, Asset>): Compatibility;
   render(asset: Asset, catalog: Map<string, Asset>): OutputFile[];
 }

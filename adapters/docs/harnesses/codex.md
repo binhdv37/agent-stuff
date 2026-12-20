@@ -1,10 +1,9 @@
 # Codex: native baseline
 
-Target: local CLI/IDE, `.agents/skills`, global/project; không suy sang cloud/hosted.
-Docs đọc **2026-09-30**, không pin release. Binary lúc author ban đầu: chưa ghi nhận.
-Adapter `codex`, revision 4; code `adapters/codex/index.ts`. Nhận core contract 7.
-`install_with` do installer xử lý; agent vẫn unsupported. Quy tắc native giữ từ
-revision 1; revision 2 chỉ refactor/diagnostic, không có lượt đọc docs mới.
+Target: Codex local, global/project. Adapter `codex`, revision **5**;
+code `adapters/codex/index.ts`, core contract **7**. Baseline skill đọc docs
+**2026-09-30**. Đọc lại docs custom agent ngày **2026-12-20**; chưa pin client
+version cho agent mapping.
 
 ## Mapping đang dùng
 
@@ -15,19 +14,23 @@ revision 1; revision 2 chỉ refactor/diagnostic, không có lượt đọc docs
   default true. `skills.config.enabled = false` là tắt skill, khác manual-only.
 - Core activation dịch chung trong adapter; resources giữ nguyên. argument_hint
   chưa mapping và báo notice; display_name/short_description được render.
-- Agent/command riêng chưa mapping; không biến primary thành subagent.
+- Delegated agent không policy hoặc resources render `name`, `description` và
+  `developer_instructions` thành một file TOML trong `.codex/agents/` ở project
+  hoặc `~/.codex/agents/` ở global. Helper dùng quyền của phiên cha.
+- Primary agent, agent có policy/quyền riêng và command riêng chưa mapping.
 
-Nguồn: [Build skills — discovery, metadata, invocation policy](https://learn.chatgpt.com/docs/build-skills).
-Tests: `tests/core-adapter.test.ts`, `tests/lifecycle.test.ts`,
-`tests/adapter-contract.test.ts`. Runtime: [compatibility](../compatibility.md).
+Nguồn: [Build skills](https://learn.chatgpt.com/docs/build-skills),
+[Custom agents và quyền kế thừa](https://learn.chatgpt.com/docs/agent-configuration/subagents).
+`tests/install-with.test.ts` kiểm hai bundle ở project/global, gồm preview, update,
+uninstall và conflict. `tests/lifecycle.test.ts` kiểm rollback qua cả hai thư mục.
+Việc Codex giao việc cho agent thuộc owner testing. Xem [compatibility](../compatibility.md).
 
 ## Lưu ý khi mở rộng
 
 Những capability đã research dưới đây **chưa được adapter implement**:
 
-- [Subagents](https://learn.chatgpt.com/docs/agent-configuration/subagents): TOML
-  `.codex/agents/`, spawned session, kế thừa parent permission/overrides.
-  Read-only sandbox không tự đồng nghĩa cấm shell; cần test role và policy riêng.
+- Quyền riêng và primary role cần mapping khác. Custom agent TOML kế thừa sandbox
+  và approval của phiên cha.
 - [Config](https://learn.chatgpt.com/docs/config-file/config-basic): project cần
   trust; ưu tiên CLI → project → profile → user → cloud defaults → system → built-in.
 - [Permissions](https://learn.chatgpt.com/docs/permissions): profiles beta không

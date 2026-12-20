@@ -133,11 +133,16 @@ export function formatList(items: ReturnType<typeof catalogItems>, width: number
   return lines.join('\n');
 }
 
+function displayPath(file: { asset: string; path: string }, agentTarget?: string): string {
+  return agentTarget && file.asset.startsWith('agent/') ? `${path.basename(agentTarget)}/${file.path}` : file.path;
+}
+
 export function formatStatus(installations: (InstallationStatus & { scope: string })[], verbose = false): string {
   return installations.map(installation => {
     const lines = [`${harnessNames[installation.agent]} · ${installation.scope}`, `Target: ${installation.target}`];
     if (installation.error) return [...lines, `Error: ${installation.error}`].join('\n');
     if (!installation.installed) return [...lines, 'No managed installation found.'].join('\n');
+    if (installation.agent_target) lines.push(`Agent target: ${installation.agent_target}`);
     lines.push(`Source: ${formatSource(installation.source!)}`, `Assets (${installation.assets.length}):`,
       ...installation.assets.map(asset => `  ${asset}`));
     const counts = ['unchanged', 'modified', 'missing', 'unreadable'].flatMap(status => {
@@ -147,7 +152,7 @@ export function formatStatus(installations: (InstallationStatus & { scope: strin
     lines.push(`Files: ${counts.join(' · ') || 'none'}`);
     for (const file of installation.files) {
       if (verbose || file.status !== 'unchanged') {
-        lines.push(`  ${file.status}  ${file.path}${file.error ? `: ${file.error}` : ''}`);
+        lines.push(`  ${file.status}  ${displayPath(file, installation.agent_target)}${file.error ? `: ${file.error}` : ''}`);
       }
     }
     return lines.join('\n');
@@ -251,15 +256,22 @@ export function formatPreview(plan: Plan, command: string, verbose = false): str
       const count = changes.filter(change => change.action === action).length;
       return count ? [`${count} ${action}`] : [];
     }).join(' · ');
-  const lines = [`Target: ${plan.context.target}`, `Files: ${counts(plan.changes) || 'no changes'}`];
+  const agentTarget = plan.context.agentTarget;
+  const hasAgents = agentTarget && plan.changes.some(change => change.asset.startsWith('agent/'));
+  const agentOnly = hasAgents && plan.changes.every(change => change.asset.startsWith('agent/'));
+  const lines = [`Target: ${agentOnly ? agentTarget : plan.context.target}`];
+  const changes = agentTarget ? plan.changes.map(change => ({ ...change, path: displayPath(change, agentTarget) })) : plan.changes;
+  if (hasAgents && !agentOnly) lines.push(`Agent target: ${agentTarget}`);
+  lines.push(`Files: ${counts(changes) || 'no changes'}`);
   if (verbose) {
-    lines.push('', ...plan.changes.map(change => change.action === 'conflict'
+    lines.push('', ...changes.map(change => change.action === 'conflict'
       ? formatConflict(change, command) : `${change.action}  ${change.path}`));
   } else {
     const directories = new Map<string, Plan['changes']>();
-    for (const change of plan.changes) {
+    for (const change of changes) {
       if (change.action === 'conflict') continue;
-      const directory = change.path.includes('/') ? `${change.path.split('/')[0]}/` : './';
+      const directory = agentTarget && change.asset.startsWith('agent/') ? `${path.basename(agentTarget)}/agents/`
+        : change.path.includes('/') ? `${change.path.split('/')[0]}/` : './';
       if (!directories.has(directory)) directories.set(directory, []);
       directories.get(directory)!.push(change);
     }
@@ -267,7 +279,7 @@ export function formatPreview(plan: Plan, command: string, verbose = false): str
       lines.push('', ...[...directories].map(([directory, changes]) => `${directory}: ${counts(changes)}`),
         'Use --verbose for individual files and full compatibility details.');
     }
-    for (const change of plan.changes) {
+    for (const change of changes) {
       if (change.action === 'conflict') lines.push('', formatConflict(change, command));
     }
   }
@@ -411,6 +423,11 @@ export class InteractiveFlow {
   }
 
   complete(command: string, plan: Plan, scope: string | undefined, project: string, selectedAssets: Asset[]): void {
+    const agentTarget = plan.context.agentTarget;
+    const hasAgents = agentTarget && plan.changes.some(change => change.asset.startsWith('agent/'));
+    const agentOnly = hasAgents && plan.changes.every(change => change.asset.startsWith('agent/'));
+    const locations = [`Location: ${agentOnly ? agentTarget : plan.context.target}`];
+    if (hasAgents && !agentOnly) locations.push(`Agent location: ${agentTarget}`);
     if (command === 'install') {
       const definition = (selectedAssets.find(asset => asset.definition.kind === 'skill') ?? selectedAssets[0])?.definition;
       const { kind, id } = definition ?? {};
@@ -427,10 +444,10 @@ export class InteractiveFlow {
           if (item.kind === 'agent' && item.role === 'primary') guidance.push(`Run claude --agent ${item.id} from ${location}.`);
         }
       }
-      this.ui.note(`Location: ${plan.context.target}\n\n${guidance.join('\n')}`, 'Next step');
+      this.ui.note(`${locations.join('\n')}\n\n${guidance.join('\n')}`, 'Next step');
       this.ui.outro('Ready to use.');
     } else {
-      this.ui.outro(`Location: ${plan.context.target}`);
+      this.ui.outro(locations.join('\n'));
     }
   }
 }
