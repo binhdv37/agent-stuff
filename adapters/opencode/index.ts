@@ -1,7 +1,8 @@
 import type { Compatibility, OutputFile } from '../types.js';
 import { defineAdapter, compatibility, issue } from '../runtime.js';
+import { markdown, skillFiles } from '../render.js';
 
-import { description, markdown } from '../render.js';
+const explicitReminder = 'Do not invoke automatically. Use this skill only when the user explicitly requests this workflow or names the skill.';
 
 export const opencode = defineAdapter({
   id: 'opencode', version: 5, supportedContractVersions: [5], directories: { global: '.config/opencode', project: '.opencode' },
@@ -48,13 +49,12 @@ export const opencode = defineAdapter({
   render(asset, catalog): OutputFile[] {
     const d = asset.definition;
     if (d.kind === 'skill') {
-      return [
-        { asset: asset.key, path: `skills/${d.id}/SKILL.md`, content: markdown({
-          name: d.display_name ?? d.id, description: description(asset),
-          ...(d.activation === 'explicit' ? { metadata: { 'opencode/autoinvoke': false } } : {}),
-        }, asset.body) },
-        ...[...asset.resources].map(([resource, content]) => ({ asset: asset.key, path: `skills/${d.id}/${resource}`, content })),
-      ];
+      const explicit = d.activation === 'explicit';
+      return skillFiles(asset, {
+        name: d.display_name ?? d.id,
+        description: explicit ? `${d.description} ${explicitReminder}` : d.description,
+        ...(explicit ? { metadata: { 'opencode/autoinvoke': false } } : {}),
+      });
     }
     if (d.kind === 'command') {
       const workflow = catalog.get(d.workflow)!;

@@ -3,8 +3,7 @@ kind: skill
 id: bdv-code-review
 description: Review code changes before merge through five independent perspectives
   (correctness, readability, architecture, security, and performance), then merge
-  findings into one verdict, optionally verifying them with an adversarial helper. Use when the user requests
-  this multi-perspective review workflow.
+  findings into one verdict, optionally verifying them with an adversarial helper.
 activation: explicit
 install_with:
   - agent/bdv-reviewer

@@ -2,8 +2,7 @@ schema_version: 1
 kind: skill
 id: bdv-handoff
 description: Compact the current conversation into a handoff document for
-  another agent to pick up. Do not invoke automatically. Use this skill only
-  when the user explicitly requests this workflow or names the skill.
+  another agent to pick up.
 activation: explicit
 instructions: instructions.md
 resources: []

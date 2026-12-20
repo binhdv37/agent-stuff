@@ -6,7 +6,8 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { getContract, loadCatalog } from '../core/src/index.js';
+import { parse } from 'yaml';
+import { getContract, loadCatalog, type Asset } from '../core/src/index.js';
 import { adapters, getAdapter, defineAdapter, compatibility, AdapterContractError } from '../adapters/index.js';
 import { readManifest, targetContext, planUninstall } from '../tool/src/installation/index.js';
 
@@ -91,6 +92,51 @@ test('metadata omissions are explicit limitations and policy combinations aggreg
   assert.throws(() => getAdapter('opencode').render(agent, catalog), /Cannot render/);
 });
 
+test('skill activation controls native settings and OpenCode fallback without changing workflow bytes', async () => {
+  const reminder = 'Do not invoke automatically. Use this skill only when the user explicitly requests this workflow or names the skill.';
+  for (const source of ['core', 'tests/fixtures/core']) {
+    const catalog = await loadCatalog(source);
+    const original = catalog.get('skill/bdv-teach')!;
+    if (original.definition.kind !== 'skill') throw new Error('Expected skill');
+    const { id, description, instructions } = original.definition;
+    const sourceDir = path.join(source, 'skills', id);
+    const body = await readFile(path.join(sourceDir, instructions));
+    const resources = await Promise.all([...original.resources.keys()].map(async name =>
+      ({ path: `skills/${id}/${name}`, bytes: await readFile(path.join(sourceDir, name)) })));
+    assert.equal(description.includes(reminder), source !== 'core');
+    assert.ok(resources.length > 0);
+
+    for (const activation of ['explicit', 'matching-request'] as const) for (const adapter of adapters) {
+      const asset: Asset = { ...original, definition: { ...original.definition, activation } };
+      const explicit = activation === 'explicit';
+      const fallback = adapter.id === 'opencode' && explicit;
+      const limited = explicit && (adapter.id === 'opencode' || adapter.id === 'pi');
+      const context = `${source} / ${adapter.id} / ${activation}`;
+      const files = adapter.render(asset, catalog);
+      const skill = files.find(file => file.path === `skills/${id}/SKILL.md`)!.content;
+      const boundary = '\n---\n\n';
+      const boundaryAt = skill.indexOf(boundary);
+      assert.ok(boundaryAt > 0, context);
+      const metadata = parse(skill.subarray(4, boundaryAt).toString());
+      assert.equal(metadata.description, fallback ? `${description} ${reminder}` : description, context);
+      assert.deepEqual(skill.subarray(boundaryAt + boundary.length), body, context);
+      for (const resource of resources) {
+        assert.deepEqual(files.find(file => file.path === resource.path)?.content, resource.bytes, context);
+      }
+      assert.equal(adapter.check(asset, catalog).issues.find(issue => issue.field === 'activation')?.status,
+        limited ? 'limited' : undefined, context);
+      if (adapter.id === 'codex') {
+        const config = parse(files.find(file => file.path === `skills/${id}/agents/openai.yaml`)!.content.toString());
+        assert.equal(config.policy.allow_implicit_invocation, !explicit, context);
+      } else if (adapter.id === 'opencode') {
+        assert.deepEqual(metadata.metadata, explicit ? { 'opencode/autoinvoke': false } : undefined, context);
+      } else {
+        assert.equal(metadata['disable-model-invocation'], explicit, context);
+      }
+    }
+  }
+});
+
 test('unchanged output bytes and all paths retain the historical refactor baseline', async () => {
   const catalog = await loadCatalog('core');
   const baseline = JSON.parse(await readFile('tests/fixtures/adapter-render-baseline.json', 'utf8'));
@@ -118,8 +164,14 @@ test('unchanged output bytes and all paths retain the historical refactor baseli
   assert.deepEqual(current.map(identity), historical.map(identity));
   // V2 intentionally changes skill frontmatter and explicit agent permissions.
   // Keep old hashes intact; native V2 behavior is covered by adapter/policy tests.
-  const unchanged = (output: { adapter: string; asset: string; path: string }) =>
-    output.adapter !== 'opencode' || (!output.path.endsWith('/SKILL.md') && output.asset !== 'agent/solution-architect');
+  // The activation-description migration changes explicit skill frontmatter on
+  // Codex and Claude Code. The render test above checks the new description and
+  // preserves body/resource checks without replacing the historical hashes.
+  const unchanged = (output: { adapter: string; asset: string; path: string }) => {
+    if (output.adapter === 'opencode') return !output.path.endsWith('/SKILL.md') && output.asset !== 'agent/solution-architect';
+    const definition = catalog.get(output.asset)?.definition;
+    return !(output.path.endsWith('/SKILL.md') && definition?.kind === 'skill' && definition.activation === 'explicit');
+  };
   assert.deepEqual(current.filter(unchanged), historical.filter(unchanged));
 });
 

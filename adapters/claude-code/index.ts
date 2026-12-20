@@ -1,5 +1,5 @@
 import { defineAdapter, compatibility, issue } from '../runtime.js';
-import { description, markdown, skillFiles } from '../render.js';
+import { markdown, skillFiles } from '../render.js';
 export const claudeCode = defineAdapter({
   id: 'claude-code', version: 5, supportedContractVersions: [5], directories: { global: '.claude', project: '.claude' },
   mappedFields: {
@@ -47,7 +47,7 @@ export const claudeCode = defineAdapter({
       content: markdown({ name: d.id, description: d.description, ...(d.policy ? { tools: ['Read', 'Glob', 'Grep'] } : {}) }, asset.body),
     }];
     if (d.kind !== 'skill') throw new Error(`Unsupported kind: ${d.kind}`);
-    return skillFiles(asset, { name: d.id, description: description(asset),
+    return skillFiles(asset, { name: d.id, description: d.description,
       'disable-model-invocation': d.activation === 'explicit',
       ...(d.argument_hint ? { 'argument-hint': d.argument_hint } : {}),
     });

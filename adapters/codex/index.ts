@@ -1,6 +1,6 @@
 import { stringify } from 'yaml';
 import { defineAdapter, compatibility, issue } from '../runtime.js';
-import { description, skillFiles } from '../render.js';
+import { skillFiles } from '../render.js';
 export const codex = defineAdapter({
   id: 'codex', version: 4, supportedContractVersions: [5], directories: { global: '.agents', project: '.agents' },
   mappedFields: { skill: ['schema_version', 'kind', 'id', 'description', 'instructions', 'resources',
@@ -22,7 +22,7 @@ export const codex = defineAdapter({
       ...(d.display_name ? { display_name: d.display_name } : {}),
       ...(d.short_description ? { short_description: d.short_description } : {}),
     };
-    return [...skillFiles(asset, { name: d.id, description: description(asset) }), {
+    return [...skillFiles(asset, { name: d.id, description: d.description }), {
       asset: asset.key, path: `skills/${d.id}/agents/openai.yaml`,
       content: Buffer.from(stringify(config, { defaultStringType: 'QUOTE_DOUBLE', defaultKeyType: 'PLAIN' })),
     }];

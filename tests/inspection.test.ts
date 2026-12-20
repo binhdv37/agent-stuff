@@ -46,6 +46,8 @@ test('list summaries reuse short descriptions and omit activation without changi
   const api = (await loadCatalog('tests/fixtures/core')).get('skill/bdv-api-handoff')!;
   assert.match(assetSummary(api), /e\.g\. "document this API"/);
   const before = api.definition.description;
+  assert.match(before, /Do not invoke automatically/);
+  assert.doesNotMatch(assetSummary(api), /Do not invoke automatically|Use this skill only/);
   for (const asset of catalog.values()) {
     assert.ok(assetSummary(asset));
     assert.doesNotMatch(assetSummary(asset), /Do not invoke automatically|Use this skill only|Invoke explicitly as/);
