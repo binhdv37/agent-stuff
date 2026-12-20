@@ -3,9 +3,9 @@
 Reusable workflows and agent roles for OpenCode, Codex, Claude Code, and Pi.
 
 Agent Stuff helps you give your AI coding tool a repeatable way to handle tasks
-such as preparing a product brief, learning a concept, or handing work over to another
-session. Choose the workflows you need and install them into your tool, globally
-or for a specific project.
+such as learning a concept or handing work over to another session. Choose the
+workflows you need and install them into your tool, globally or for a specific
+project.
 
 The reusable components are called **stuff**: skills provide workflows, commands
 provide shortcuts to workflows, and agents provide specialized roles and working
@@ -17,7 +17,7 @@ A few examples from the collection:
 
 | When you need to… | Try | Expected result |
 |---|---|---|
-| Develop a product idea | [bdv-product-brief](core/skills/bdv-product-brief/instructions.md) | A structured product brief |
+| Learn a new concept | [bdv-teach](core/skills/bdv-teach/instructions.md) | Guided learning in your workspace |
 | Continue work in another session | [bdv-handoff](core/skills/bdv-handoff/instructions.md) | A concise handoff document with sensitive information redacted |
 
 These are examples, rather than a complete catalog. To see the available stuff
@@ -90,19 +90,18 @@ The launcher reuses an up-to-date build and only shows npm logs if preparation f
 
 ## Use an installed workflow
 
-For example, to prepare a product brief with Codex:
+For example, to hand work over to a new session with Codex:
 
 1. Run the installer using either method above, choose `codex` and `project`, and
    enter the path to your project.
-2. Select `skill/bdv-product-brief`, review the preview, and confirm installation.
-3. Open a new Codex session in that project and make an explicit request:
+2. Select `skill/bdv-handoff`, review the preview, and confirm installation.
+3. Open a new Codex session in that project. When you're ready to hand off work
+   from that session, make an explicit request:
 
 ```text
-Use bdv-product-brief to turn this idea into a product brief:
-A shared reading list for a small team.
+Use bdv-handoff to summarize this conversation for a new session that will finish
+the API migration.
 ```
-
-Replace the example idea with your own.
 
 For other skills, explicitly name the workflow and describe the target or outcome
 you want. Most skills require explicit invocation; check the selected skill's
@@ -110,7 +109,7 @@ you want. Most skills require explicit invocation; check the selected skill's
 slash commands; OpenCode supports separately defined commands.
 
 For Pi (baseline 1.5.2), invoke a skill with `/skill:<id>`, for example
-`/skill:bdv-product-brief A shared reading list for a small team.` Run `/reload`
+`/skill:bdv-handoff Finish the API migration.` Run `/reload`
 if Pi is already open, and approve project trust when using a project installation.
 Explicit-only skills are hidden from model advertisement, so a natural-language
 request alone may not discover them. Commands use `/<id>` prompt templates.
@@ -138,7 +137,7 @@ Preview a specific installation without changing the target project:
 
 ```bash
 npx agent-stuff@latest install --agent codex --scope project \
-  --project /path/to/backend --only skill/bdv-product-brief --dry-run
+  --project /path/to/backend --only skill/bdv-handoff --dry-run
 ```
 
 For the same project, preview an update or removal:

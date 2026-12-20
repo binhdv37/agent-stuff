@@ -112,7 +112,7 @@ not permission to execute. When complete, say so rather than inventing work.
 - **External trial.** The owner wants to try a candidate before deciding whether
   to adopt it. “Help me try Archify” starts from the [inbox](inbox/inbox.md).
 - **Existing-stuff testing.** The target is already in the catalog. “Check the
-  installed output for `bdv-product-brief`, then let me try it” follows
+  installed output for `bdv-handoff`, then let me try it” follows
   [the testing guide](docs/testing.md). Report agent verification and the owner’s
   manual test of the installed output separately.
 

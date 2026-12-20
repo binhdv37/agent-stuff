@@ -23,8 +23,8 @@ async function save(source: string, records: OwnerTest[]): Promise<void> {
 }
 
 async function recordAt(source: string): Promise<OwnerTest> {
-  return { asset: 'skill/bdv-product-brief', harness: 'codex', scope: 'project', tested_on: '2026-10-01',
-    result: 'works', fingerprint: fingerprint(await loadCatalog(path.join(source, 'core')), 'skill/bdv-product-brief', 'codex'),
+  return { asset: 'skill/bdv-teach', harness: 'codex', scope: 'project', tested_on: '2026-10-01',
+    result: 'works', fingerprint: fingerprint(await loadCatalog(path.join(source, 'core')), 'skill/bdv-teach', 'codex'),
     notes: 'Synthetic record for ledger tests only; not a real owner confirmation.' };
 }
 
@@ -46,7 +46,7 @@ test('owner records are optional, strict, scoped, and reject ambiguous or invali
   await assert.rejects(inspect(source), /Unknown asset/);
   const file = path.join(source, 'verification/owner-tests.yaml');
   await rm(file);
-  await symlink(path.join(source, 'core/skills/bdv-product-brief/definition.yaml'), file);
+  await symlink(path.join(source, 'core/skills/bdv-teach/definition.yaml'), file);
   await assert.rejects(inspect(source), /Symlink not allowed/);
 });
 
@@ -57,17 +57,17 @@ test('fingerprints track installed resources and declared dependencies rather th
   await writeFile(path.join(commandDirectory, 'definition.yaml'),
     'schema_version: 1\nkind: command\nid: example\ndescription: Test workflow reference\nworkflow: skill/bdv-grill-me\n');
   let catalog = await loadCatalog(path.join(source, 'core'));
-  const skill = fingerprint(catalog, 'skill/bdv-product-brief', 'codex');
+  const skill = fingerprint(catalog, 'skill/bdv-teach', 'codex');
   const command = fingerprint(catalog, 'command/example', 'opencode');
   const agent = fingerprint(catalog, 'agent/test-coordinator', 'opencode');
   await writeFile(path.join(source, 'core/docs/format.md'), 'Unrelated authoring-document edit\n');
   await writeFile(path.join(source, 'package-lock.json'), 'Unrelated dependency change\n');
-  assert.equal(fingerprint(await loadCatalog(path.join(source, 'core')), 'skill/bdv-product-brief', 'codex'), skill);
-  await writeFile(path.join(source, 'core/skills/bdv-product-brief/assets/product-brief.md'), 'Changed resource\n');
+  assert.equal(fingerprint(await loadCatalog(path.join(source, 'core')), 'skill/bdv-teach', 'codex'), skill);
+  await writeFile(path.join(source, 'core/skills/bdv-teach/MISSION-FORMAT.md'), 'Changed resource\n');
   await writeFile(path.join(source, 'core/skills/bdv-grill-me/instructions.md'), 'Changed workflow\n');
   await writeFile(path.join(source, 'core/agents/test-reader/instructions.txt'), 'Changed delegate\n');
   catalog = await loadCatalog(path.join(source, 'core'));
-  assert.notEqual(fingerprint(catalog, 'skill/bdv-product-brief', 'codex'), skill);
+  assert.notEqual(fingerprint(catalog, 'skill/bdv-teach', 'codex'), skill);
   assert.notEqual(fingerprint(catalog, 'command/example', 'opencode'), command);
   assert.notEqual(fingerprint(catalog, 'agent/test-coordinator', 'opencode'), agent);
   assert.throws(() => fingerprint(catalog, 'skill/missing', 'codex'), /Unknown asset/);
@@ -80,7 +80,7 @@ test('changed output and unsupported mappings do not rewrite owner history or im
   await save(source, [record]);
   const original = await readFile(path.join(source, 'verification/owner-tests.yaml'), 'utf8');
   assert.equal((await inspect(source))[0]!.stale, false);
-  await writeFile(path.join(source, 'core/skills/bdv-product-brief/instructions.md'), 'Changed instructions\n');
+  await writeFile(path.join(source, 'core/skills/bdv-teach/instructions.md'), 'Changed instructions\n');
   const row = (await inspect(source))[0]!;
   assert.equal(row.result, 'works');
   assert.equal(row.tested_on, record.tested_on);
@@ -118,7 +118,7 @@ test('verification CLI validates owner data and checks summaries without a model
   run('report');
   assert.match(run('report', '--check'), /summary is current/);
   const ledger = await readFile(path.join(source, 'verification/owner-tests.yaml'), 'utf8');
-  await writeFile(path.join(source, 'core/skills/bdv-product-brief/instructions.md'), 'Changed after owner use\n');
+  await writeFile(path.join(source, 'core/skills/bdv-teach/instructions.md'), 'Changed after owner use\n');
   assert.throws(() => run('report', '--check'), /summary is out of date/);
   assert.match(run('validate'), /Validated 1 owner-testing records/);
   run('report');

@@ -19,7 +19,7 @@ async function temporary(t: { after: (fn: () => Promise<void>) => void }): Promi
 
 test('contract version and field vocabulary drift block both check and direct render', async () => {
   const catalog = await loadCatalog('core');
-  const asset = catalog.get('skill/bdv-product-brief')!;
+  const asset = catalog.get('skill/bdv-teach')!;
   let calls = 0;
   for (const mutate of [
     (c: ReturnType<typeof getContract>) => { c.contractVersion = 99; },
@@ -43,7 +43,7 @@ test('contract version and field vocabulary drift block both check and direct re
 
 test('unknown definition fields and unmapped behavior cannot be silently rendered', async () => {
   const catalog = await loadCatalog('core');
-  const original = catalog.get('skill/bdv-product-brief')!;
+  const original = catalog.get('skill/bdv-teach')!;
   for (const adapter of adapters) {
     const asset = structuredClone(original);
     Object.assign(asset.definition, { future_behavior: true });
@@ -148,7 +148,7 @@ test('unchanged output bytes and all paths retain the historical refactor baseli
   }
   // Preserve historical hashes; retirement removes outputs, not their history.
   const retired = new Set(['skill/bdv-api-handoff', 'skill/bdv-brainstorm-first',
-    'skill/bdv-change-report', 'skill/bdv-explain-code', 'command/bdv-change-report', 'command/bdv-explain-code',
+    'skill/bdv-change-report', 'skill/bdv-explain-code', 'skill/bdv-product-brief', 'command/bdv-change-report', 'command/bdv-explain-code',
     'agent/experimental-plan', 'agent/bdv-plan-reviewer']);
   // Code review was added after this historical baseline; its installation and
   // permission mapping are covered in code-review.test.ts, not migration hashes.
@@ -183,7 +183,7 @@ test('adapters operate independently with core and dependencies, without tool fi
   await symlink(path.resolve('node_modules'), path.join(root, 'node_modules'));
   const api = await import(pathToFileURL(path.join(root, 'adapters/index.js')).href);
   const catalog = await loadCatalog('core');
-  const asset = catalog.get('skill/bdv-product-brief')!;
+  const asset = catalog.get('skill/bdv-teach')!;
   for (const adapter of api.adapters) {
     assert.deepEqual(adapter.supportedContractVersions, [5]);
     assert.notEqual(adapter.check(asset, catalog).status, 'unsupported');
