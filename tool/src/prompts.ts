@@ -311,22 +311,32 @@ export class InteractiveFlow {
     }
   }
 
-  async assets(catalog: Map<string, Asset>, adapter: Adapter): Promise<string[]> {
+  async assets(catalog: Map<string, Asset>, adapter: Adapter, selected: string[] = [], conflicts: ReadonlySet<string> = new Set()): Promise<string[]> {
     const options = Object.entries(assetOptions(catalog, adapter)).flatMap(([group, items]) =>
-      items.map(item => ({ ...item, label: `${group.split(' · ')[0]} › ${item.label}` })));
+      items.map(item => ({ ...item, label: `${group.split(' · ')[0]} › ${item.label}${conflicts.has(item.value) ? ' (file conflict)' : ''}` })));
     return answer(await this.ui.multiselect({
       message: 'Choose what to install (Space to toggle, A to select all, Enter to continue)',
-      options, initialValues: [], required: true, maxItems: 12,
+      options, initialValues: selected.filter(key => options.some(item => item.value === key && !item.disabled)),
+      required: true, maxItems: 12,
     }));
   }
 
-  async companions(items: { key: string; from: string[] }[], catalog: Map<string, Asset>, adapter: Adapter): Promise<string[]> {
+  async companions(items: { key: string; from: string[] }[], catalog: Map<string, Asset>, adapter: Adapter,
+    omitted: ReadonlySet<string> = new Set(), conflicts: ReadonlySet<string> = new Set()): Promise<string[]> {
     return answer(await this.ui.multiselect({
       message: 'Install accompanying items (deselect any to install only part)',
-      options: items.map(item => ({ value: item.key, label: item.key,
+      options: items.map(item => ({ value: item.key, label: `${item.key}${conflicts.has(item.key) ? ' (file conflict)' : ''}`,
         hint: `with ${item.from.join(', ')} · ${adapter.check(catalog.get(item.key)!, catalog).status}` })),
-      initialValues: items.map(item => item.key), required: false,
+      initialValues: items.map(item => item.key).filter(key => !omitted.has(key)), required: false,
     }));
+  }
+
+  async resolveInstallConflicts(): Promise<void> {
+    const action = answer(await this.ui.select({ message: 'Some selected items have file conflicts', options: [
+      { value: 'back', label: 'Back to selection', hint: 'Revise your selection and preview it again' },
+      { value: 'cancel', label: 'Cancel installation' },
+    ] }));
+    if (action === 'cancel') throw new Cancelled();
   }
 
   compatibility(results: Compatibility[], verbose = false): void {

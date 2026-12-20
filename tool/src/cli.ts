@@ -230,70 +230,83 @@ async function main(): Promise<void> {
         keys ??= installedKeys;
       } else checkSelection(keys, [...catalog.keys()]);
       const removed = installed ? (keys ?? []).filter(k => !catalog.has(k)) : [];
-      const presentKeys = keys?.filter(k => catalog.has(k) || !installed);
-      if (interactive && command === 'install' && !keys) {
-        keys = await flow!.assets(catalog, adapter);
-      }
-      const requested = keys?.filter(k => catalog.has(k)) ?? presentKeys;
-      const selection = requested?.length === 0 ? { assets: [], requested: [], companions: [] }
-        : resolveSelection(catalog, requested);
-      let included = new Set(selection.assets.map(a => a.key));
-      if (command === 'update' || values['no-install-with']) included = new Set(selection.requested);
-      else if (flow && command === 'install' && selection.companions.length) {
-        included = new Set([...selection.requested, ...await flow.companions(selection.companions, catalog, adapter)]);
-      }
-      let selected = selection.assets.filter(a => included.has(a.key));
-      const compatibility = selected.map(a => adapter.check(a, catalog));
-      if (values['compatible-only'] && command !== 'update') {
-        selected = selected.filter(a => adapter.check(a, catalog).status !== 'unsupported');
-      }
-      console.log('Selection\n' + selection.assets.map(asset => {
-        const origin = selection.companions.find(item => item.key === asset.key);
-        const chosen = selected.some(item => item.key === asset.key);
-        return `  ${chosen ? 'Include' : 'Omit'} ${asset.key} — ${origin ? `with ${origin.from.join(', ')}` : command === 'update' ? 'installed selection' : 'selected'}`;
-      }).join('\n'));
-      if (flow) flow.compatibility(compatibility, values.verbose);
-      else console.log(`Compatibility\n${formatCompatibility(compatibility, process.stdout.columns ?? 100, values.verbose)}`);
-      if (values['compatible-only']) {
-        if (command === 'update') throw new Error('Update does not support --compatible-only.\nRemove --compatible-only; use --only <installed-key> to explicitly select installed items.');
-      } else if (compatibility.some(c => c.status === 'unsupported')) {
-        const unsupported = compatibility.filter(c => c.status === 'unsupported').map(c => c.asset);
-        throw new Error(`Selection contains unsupported assets for --agent ${agent}: ${unsupported.join(', ')}.\n` +
-          (command === 'update' ? 'Use --only to explicitly select supported installed items.'
-            : selection.companions.length ? 'Use --no-install-with to omit companions, choose supported --only entries, or use --compatible-only to explicitly skip unsupported items.'
-            : values.only ? 'Remove the unsupported --only entries, or add --compatible-only to explicitly skip unsupported items.'
-              : 'Use --only <supported-key> or --compatible-only to explicitly skip unsupported items.'));
-      }
-      for (const asset of selected) {
-        for (const companion of asset.definition.install_with) {
-          if (!selected.some(item => item.key === companion)) {
-            console.log(`Not included in this operation: ${companion} (with ${asset.key}). A workflow that requires it needs it already available; this operation does not establish readiness.`);
+      const omittedCompanions = new Set<string>();
+      let conflicts = new Set<string>();
+      while (true) {
+        if (flow && command === 'install' && (!keys || conflicts.size)) {
+          keys = await flow.assets(catalog, adapter, keys, conflicts);
+        }
+        const requested = installed ? keys?.filter(key => catalog.has(key)) : keys;
+        const selection = requested?.length === 0 ? { assets: [], requested: [], companions: [] }
+          : resolveSelection(catalog, requested);
+        let included = new Set(selection.assets.map(a => a.key));
+        if (command === 'update' || values['no-install-with']) included = new Set(selection.requested);
+        else if (flow && command === 'install' && selection.companions.length) {
+          const companions = new Set(await flow.companions(selection.companions, catalog, adapter, omittedCompanions, conflicts));
+          for (const { key } of selection.companions) {
+            if (companions.has(key)) omittedCompanions.delete(key);
+            else omittedCompanions.add(key);
+          }
+          included = new Set([...selection.requested, ...companions]);
+        }
+        let selected = selection.assets.filter(a => included.has(a.key));
+        const compatibility = selected.map(a => adapter.check(a, catalog));
+        if (values['compatible-only'] && command !== 'update') {
+          selected = selected.filter(a => adapter.check(a, catalog).status !== 'unsupported');
+        }
+        console.log('Selection\n' + selection.assets.map(asset => {
+          const origin = selection.companions.find(item => item.key === asset.key);
+          const chosen = selected.some(item => item.key === asset.key);
+          return `  ${chosen ? 'Include' : 'Omit'} ${asset.key} — ${origin ? `with ${origin.from.join(', ')}` : command === 'update' ? 'installed selection' : 'selected'}`;
+        }).join('\n'));
+        if (flow) flow.compatibility(compatibility, values.verbose);
+        else console.log(`Compatibility\n${formatCompatibility(compatibility, process.stdout.columns ?? 100, values.verbose)}`);
+        if (values['compatible-only']) {
+          if (command === 'update') throw new Error('Update does not support --compatible-only.\nRemove --compatible-only; use --only <installed-key> to explicitly select installed items.');
+        } else if (compatibility.some(c => c.status === 'unsupported')) {
+          const unsupported = compatibility.filter(c => c.status === 'unsupported').map(c => c.asset);
+          throw new Error(`Selection contains unsupported assets for --agent ${agent}: ${unsupported.join(', ')}.\n` +
+            (command === 'update' ? 'Use --only to explicitly select supported installed items.'
+              : selection.companions.length ? 'Use --no-install-with to omit companions, choose supported --only entries, or use --compatible-only to explicitly skip unsupported items.'
+              : values.only ? 'Remove the unsupported --only entries, or add --compatible-only to explicitly skip unsupported items.'
+                : 'Use --only <supported-key> or --compatible-only to explicitly skip unsupported items.'));
+        }
+        for (const asset of selected) {
+          for (const companion of asset.definition.install_with) {
+            if (!selected.some(item => item.key === companion)) {
+              console.log(`Not included in this operation: ${companion} (with ${asset.key}). A workflow that requires it needs it already available; this operation does not establish readiness.`);
+            }
           }
         }
-      }
-      if (command === 'update' && selection.companions.some(item => !included.has(item.key))) {
-        console.log('New companions are suggestions only during update. Run install to add them.');
-      }
-      limited = selected.some(a => adapter.check(a, catalog).status === 'limited');
-      selectedKeys = (keys ?? selected.map(a => a.key)).filter(key => selected.some(a => a.key === key));
-      const files = selected.flatMap(a => adapter.render(a, catalog));
-      if (!files.length && !removed.length) throw new Error(`No compatible assets selected for --agent ${agent}.\nRun \`agent-stuff list\` and choose supported items with --only, or choose another --agent.`);
-      validateOutputs(files, adapter.id);
-      if (command === 'build') {
-        if (!values.out) throw new Error('Build requires --out <new directory>');
-        if (values['dry-run']) { for (const file of files) console.log(`render ${file.path}`); return; }
-        const out = path.resolve(values.out);
-        await assertNoSymlinks(out);
-        try { await lstat(out); throw new Error('Build output already exists; choose a new directory'); }
-        catch (error) { if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error; }
-        for (const file of files) {
-          const destination = inside(out, file.path);
-          await mkdir(path.dirname(destination), { recursive: true });
-          await writeFile(destination, file.content, { flag: 'wx' });
+        if (command === 'update' && selection.companions.some(item => !included.has(item.key))) {
+          console.log('New companions are suggestions only during update. Run install to add them.');
         }
-        console.log(`Built ${files.length} files in ${out}`); return;
+        limited = selected.some(a => adapter.check(a, catalog).status === 'limited');
+        selectedKeys = (keys ?? selected.map(a => a.key)).filter(key => selected.some(a => a.key === key));
+        const files = selected.flatMap(a => adapter.render(a, catalog));
+        if (!files.length && !removed.length) throw new Error(`No compatible assets selected for --agent ${agent}.\nRun \`agent-stuff list\` and choose supported items with --only, or choose another --agent.`);
+        validateOutputs(files, adapter.id);
+        if (command === 'build') {
+          if (!values.out) throw new Error('Build requires --out <new directory>');
+          if (values['dry-run']) { for (const file of files) console.log(`render ${file.path}`); return; }
+          const out = path.resolve(values.out);
+          await assertNoSymlinks(out);
+          try { await lstat(out); throw new Error('Build output already exists; choose a new directory'); }
+          catch (error) { if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error; }
+          for (const file of files) {
+            const destination = inside(out, file.path);
+            await mkdir(path.dirname(destination), { recursive: true });
+            await writeFile(destination, file.content, { flag: 'wx' });
+          }
+          console.log(`Built ${files.length} files in ${out}`); return;
+        }
+        plan = await planInstall(context!, files, source, removed);
+        if (!flow || command !== 'install' || values['dry-run']) break;
+        conflicts = new Set(plan.changes.filter(change => change.action === 'conflict').map(change => change.asset));
+        if (!conflicts.size) break;
+        flow.preview(plan, command, values.verbose);
+        await flow.resolveInstallConflicts();
       }
-      plan = await planInstall(context!, files, source, removed);
     }
     const hasConflicts = plan.changes.some(c => c.action === 'conflict');
     if (!hasConflicts && !flow && !values['dry-run'] && limited && !values['accept-limitations']) {

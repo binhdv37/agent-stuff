@@ -153,6 +153,12 @@ dung), hoặc path được ghi dưới owner khác. Preview nêu nguyên nhân,
 đối với target và cách xử lý. Một conflict chặn toàn bộ selection: không đổi file
 hay state cài đặt; `--yes` không bỏ qua và không tự overwrite/adopt.
 
+Khi chạy `install` tương tác, chọn **Back to selection** để giữ đích cài đặt và
+các lựa chọn hiện tại. Bỏ chọn mục được đánh dấu `(file conflict)` trong danh sách
+chính hoặc danh sách mục đi kèm, rồi xem lại preview. Installer chỉ ghi file sau
+khi preview hết conflict và bạn xác nhận. Chọn **Cancel installation** để thoát
+mà không thay đổi file hay trạng thái cài đặt.
+
 Để giữ nội dung, di chuyển file conflict ra ngoài target rồi retry; với file đã
 sửa, có thể khôi phục đúng nội dung lúc cài thay thế. Chỉ copy backup không giải
 quyết conflict vì file gốc vẫn còn. Uninstall có thể dùng `--only` chọn item không

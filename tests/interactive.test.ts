@@ -72,6 +72,46 @@ test('asset picker starts empty, requires selection and disables unsupported ite
   }
 });
 
+test('returning to selection keeps selected items and identifies conflicts in both pickers', async () => {
+  const catalog = await loadCatalog('core');
+  const adapter = getAdapter('opencode');
+  const review = 'skill/bdv-code-review';
+  const handoff = 'skill/bdv-handoff';
+  const reviewer = 'agent/bdv-reviewer';
+  const refuter = 'agent/bdv-review-refuter';
+  const conflicts = new Set([handoff, reviewer]);
+  const flow = new InteractiveFlow({ ...prompts, bar: noopBar,
+    select: (async options => {
+      assert.deepEqual(options.options.map(option => option.label), ['Back to selection', 'Cancel installation']);
+      return 'back';
+    }) as typeof prompts.select,
+    multiselect: (async options => {
+      if (options.required) {
+        assert.deepEqual(options.initialValues, [review, handoff]);
+        assert.deepEqual(options.options.filter(option => option.label?.includes('(file conflict)')).map(option => option.value),
+          [handoff, reviewer]);
+        return [review];
+      }
+      assert.deepEqual(options.initialValues, [reviewer]);
+      assert.match(options.options.find(option => option.value === reviewer)!.label!, /\(file conflict\)$/);
+      return [];
+    }) as typeof prompts.multiselect,
+  });
+  await flow.resolveInstallConflicts();
+  assert.deepEqual(await flow.assets(catalog, adapter, [review, handoff], conflicts), [review]);
+  const companions = [reviewer, refuter].map(key => ({ key, from: [review] }));
+  assert.deepEqual(await flow.companions(companions, catalog, adapter, new Set([refuter]), conflicts), []);
+});
+
+test('the conflict prompt uses the usual cancellation path', async () => {
+  for (const action of ['cancel', prompts.CANCEL_SYMBOL]) {
+    const flow = new InteractiveFlow({ ...prompts, bar: noopBar,
+      select: (async () => action) as typeof prompts.select,
+    });
+    await assert.rejects(flow.resolveInstallConflicts(), Cancelled);
+  }
+});
+
 test('escape and declined confirmations cancel with a clear message', async () => {
   let message = '';
   const flow = new InteractiveFlow({ ...prompts, bar: noopBar,
