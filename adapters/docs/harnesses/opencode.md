@@ -1,7 +1,7 @@
 # OpenCode: native baseline
 
 Target: **V2**, project `.opencode`, global `~/.config/opencode`.
-Adapter `opencode`, revision **5**, core contract **5**;
+Adapter `opencode`, revision **5**, core contract **7**;
 code `adapters/opencode/index.ts`. Docs/source đọc **2026-11-10**; binary đã kiểm
 **2.2.7**, upstream commit `fedc6f208aa2bd54c1019227214568083f6380ad`.
 Không duy trì tương thích V1. Version đã kiểm không là range bảo đảm;
@@ -15,9 +15,8 @@ CLI installer chưa gate client version, runtime tests/runner yêu cầu V2.
   `.claude/skills` và `.agents/skills`, nên tests dùng contexts tạm.
 - Adapter giữ nguyên `description` từ core, nơi giới hạn độ dài là 1–1024 ký tự.
   Skill explicit render `metadata: {opencode/autoinvoke: false}` để ẩn khỏi danh
-  sách quảng bá. Skill vẫn có thể được nạp bằng ID chính xác nếu quyền cho phép,
-  nên activation vẫn `limited`. Skill matching-request không sinh flag này và
-  vẫn được quảng bá khi quyền cho phép.
+  sách quảng bá. Người dùng có thể gọi bằng `@<skill-id>` khi quyền cho phép.
+  Skill matching-request không sinh flag này và vẫn được quảng bá khi quyền cho phép.
   Xem [parser đã pin](https://github.com/anomalyco/opencode/blob/fedc6f208aa2bd54c1019227214568083f6380ad/packages/core/src/config/plugin/skill-file.ts).
 - [Agents](https://opencode.ai/docs/agents/): giữ `agents/<id>.md`, body là system
   instructions; core primary/delegated map sang native primary/subagent.
@@ -35,8 +34,8 @@ CLI installer chưa gate client version, runtime tests/runner yêu cầu V2.
   `shell` thay bash, `subagent` thay task. Scoped writes vẫn yêu cầu shell deny;
   delegation allow chỉ nhận helper chỉ đọc, không shell/delegation.
 
-Skill short_description/argument_hint và agent/command UI metadata chưa mapping,
-báo limited. Trạng thái đầy đủ ở [compatibility](../compatibility.md).
+Skill short_description/argument_hint chưa mapping, báo notice. Agent/command UI
+metadata chưa mapping vẫn báo limited. Trạng thái đầy đủ ở [compatibility](../compatibility.md).
 
 ## Kiểm chứng và giới hạn
 

@@ -1,6 +1,6 @@
 # Public contract core
 
-Contract API hiện tại: **5**. Format YAML hiện tại: **schema_version: 1**.
+Contract API hiện tại: **7**. Format YAML hiện tại: **schema_version: 1**.
 Hai phiên bản độc lập với revision adapter. Schema, loader, kiểm tra đường dẫn
 và dependency selection thuộc core; core không import tool hoặc adapter.
 Module chạy được chỉ với Node.js 22+, yaml và zod. Bắt đầu từ
@@ -63,11 +63,12 @@ required, default và enum; metadata bổ sung ý nghĩa và các nhóm:
 | Nhóm | Trách nhiệm adapter |
 |---|---|
 | `structure` | Giữ format và identity, không tự đổi kind/ID |
-| `metadata` | Dùng cho hiển thị; thiếu mapping có thể báo limited |
+| `metadata` | Dùng cho hiển thị; khi thiếu mapping, báo notice nếu field khai báo `omission: notice`, nếu không báo limited |
 | `content` | Giữ hướng dẫn, mô tả và resource; description có thể ảnh hưởng discovery |
 | `behavior` | Giữ cách kích hoạt, role hoặc tham chiếu workflow |
 | `enforcement` | Dùng cơ chế quyền thực thi; lời nhắc không thay permission |
 
+`omission: notice` xuất hiện dưới dạng `x-core-omission` trong JSON Schema.
 Nhóm không tự quyết định field nào được bỏ qua. Optional chỉ nghĩa được phép
 không khai báo ở input, không nghĩa adapter được bỏ khi user đã khai báo.
 JSON Schema mô tả cấu trúc nhưng không đủ cho custom refinements và quan hệ/file;

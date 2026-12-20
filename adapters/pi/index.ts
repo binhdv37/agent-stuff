@@ -5,7 +5,7 @@ import { markdown, skillFiles } from '../render.js';
 const interpolation = /\$\{(?:\d+|ARGUMENTS|@):-|\$\{@:\d+|\$(?:ARGUMENTS|@|\d+)/;
 
 export const pi = defineAdapter({
-  id: 'pi', version: 1, supportedContractVersions: [5],
+  id: 'pi', version: 1, supportedContractVersions: [7],
   directories: { global: '.pi/agent', project: '.pi' },
   mappedFields: {
     skill: ['schema_version', 'kind', 'id', 'description', 'instructions', 'resources', 'activation'],
@@ -29,10 +29,7 @@ export const pi = defineAdapter({
       }
       return compatibility(asset, 'Native Pi prompt template with inline workflow and free-form arguments.', issues);
     }
-    return compatibility(asset, 'Native Pi skill discovery and bundled resources.', d.activation === 'explicit' ? [
-      issue('activation', 'limited', 'Pi hides this skill from model advertisement; invoke it with /skill:<id>.',
-        'A natural-language workflow request may not discover the hidden skill. Hiding advertisement is not a permission boundary against reading a known path.'),
-    ] : []);
+    return compatibility(asset, 'Native Pi skill discovery, bundled resources, and automatic invocation control.');
   },
   render(asset, catalog) {
     const d = asset.definition;

@@ -1,7 +1,7 @@
 import { defineAdapter, compatibility, issue } from '../runtime.js';
 import { markdown, skillFiles } from '../render.js';
 export const claudeCode = defineAdapter({
-  id: 'claude-code', version: 5, supportedContractVersions: [5], directories: { global: '.claude', project: '.claude' },
+  id: 'claude-code', version: 5, supportedContractVersions: [7], directories: { global: '.claude', project: '.claude' },
   mappedFields: {
     skill: ['schema_version', 'kind', 'id', 'description', 'instructions', 'resources',
       'activation', 'argument_hint'],

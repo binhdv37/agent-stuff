@@ -27,7 +27,7 @@ for (const harness of ['opencode', 'claude-code'] as const) for (const scope of 
     const { context, catalog, adapter } = await install(t, harness, scope);
     const skill = catalog.get('skill/bdv-code-review')!;
     const reviewer = catalog.get('agent/bdv-reviewer')!;
-    assert.equal(adapter.check(skill, catalog).status, harness === 'opencode' ? 'limited' : 'supported');
+    assert.equal(adapter.check(skill, catalog).status, 'supported');
     assert.equal(adapter.check(reviewer, catalog).status, 'supported');
     assert.equal(skill.definition.kind === 'skill' && skill.definition.activation, 'explicit');
     assert.equal(skill.resources.size, 6);

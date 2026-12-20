@@ -2,9 +2,8 @@
 
 Target: local CLI/IDE, `.agents/skills`, global/project; không suy sang cloud/hosted.
 Docs đọc **2026-09-30**, không pin release. Binary lúc author ban đầu: chưa ghi nhận.
-Adapter `codex`, revision 4; code `adapters/codex/index.ts`. Revision 4 nhận core
-contract 5 và `install_with` do installer xử lý, agent vẫn unsupported, không đổi native mapping hoặc đọc
-lại docs native. Quy tắc native giữ từ
+Adapter `codex`, revision 4; code `adapters/codex/index.ts`. Nhận core contract 7.
+`install_with` do installer xử lý; agent vẫn unsupported. Quy tắc native giữ từ
 revision 1; revision 2 chỉ refactor/diagnostic, không có lượt đọc docs mới.
 
 ## Mapping đang dùng
@@ -15,7 +14,7 @@ revision 1; revision 2 chỉ refactor/diagnostic, không có lượt đọc docs
   `policy.allow_implicit_invocation`: false ngăn implicit, vẫn cho explicit;
   default true. `skills.config.enabled = false` là tắt skill, khác manual-only.
 - Core activation dịch chung trong adapter; resources giữ nguyên. argument_hint
-  chưa mapping và báo limited; display_name/short_description được render.
+  chưa mapping và báo notice; display_name/short_description được render.
 - Agent/command riêng chưa mapping; không biến primary thành subagent.
 
 Nguồn: [Build skills — discovery, metadata, invocation policy](https://learn.chatgpt.com/docs/build-skills).

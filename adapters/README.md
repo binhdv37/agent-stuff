@@ -22,18 +22,20 @@ if (report.status !== 'unsupported') {
 
 Adapter có id, revision, directories, supportedContractVersions, check và render.
 Report có asset, status, reason và issues (`field`, `status`, `reason`, `effect`);
-field có thể thuộc dependency, như workflow.resources.
+field có thể thuộc dependency, như workflow.resources. `notices` có field, reason
+và effect cho các thông tin không làm đổi trạng thái support.
 
 - `supported`: bảo toàn yêu cầu đã khai báo.
 - `limited`: khác biệt được công khai; consumer phải xin chấp nhận trước apply.
 - `unsupported`: mất yêu cầu bắt buộc; render bị chặn.
 
 `defineAdapter` guard cả check/render, kể cả gọi render trực tiếp. OpenCode/Claude Code
-revision 5 và Codex revision 4 và Pi revision 1 hiểu core contract 5, definition schema 1 và
+revision 5 và Codex revision 4 và Pi revision 1 hiểu core contract 7, definition schema 1 và
 vocabulary kind/field đã pin. `install_with` do installer xử lý, không render vào
 native config hoặc cấp quyền. Mismatch báo
 AdapterContractError với expected/actual. Unknown field bị chặn; field có mặt nhưng
-chưa mapping: metadata có thể limited, content/behavior/enforcement unsupported.
+chưa mapping: metadata có thể là notice hoặc limited theo contract core;
+content/behavior/enforcement unsupported.
 Agent không có policy được OpenCode/Claude Code render không kèm permission
 overrides; quyền do harness/môi trường. Policy đã khai báo vẫn bắt buộc bảo toàn.
 Codex agent vẫn unsupported. Optional không có nghĩa được phép bỏ giá trị đã khai báo.

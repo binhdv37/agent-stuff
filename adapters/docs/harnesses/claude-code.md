@@ -2,7 +2,7 @@
 
 Target: local `.claude/skills` và `.claude/agents`, global/project. Adapter
 `claude-code`, revision **5**; code `adapters/claude-code/index.ts`. Nhận
-core contract 5, YAML schema 1. Revision 5 thêm delegated agent không policy;
+core contract 7, YAML schema 1. Revision 5 thêm delegated agent không policy;
 subset policy chỉ đọc từ revision 3 được giữ nguyên. Skills giữ baseline
 **2026-09-30**; subagent docs đọc lại **2026-11-05**, không pin release.
 Output mới chưa được owner workflow test.
@@ -16,7 +16,7 @@ Output mới chưa được owner workflow test.
   capability nhưng adapter dùng skill, không sinh bản trùng.
 - `allowed-tools` cấp quyền không hỏi trong turn, không là allowlist giới hạn.
   Field lạ bị bỏ qua. Không dùng nó để chứng minh read-only.
-- argument_hint được render; display_name/short_description chưa mapping, báo limited.
+- Skill render argument_hint; display_name/short_description chưa mapping, báo notice.
 
 Nguồn: [Skills — invocation, arguments, command equivalence](https://code.claude.com/docs/en/skills).
 Tests: `tests/core-adapter.test.ts`, `tests/lifecycle.test.ts`,

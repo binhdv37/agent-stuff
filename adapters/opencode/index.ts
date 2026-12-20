@@ -3,7 +3,7 @@ import { defineAdapter, compatibility, issue } from '../runtime.js';
 import { markdown, skillFiles } from '../render.js';
 
 export const opencode = defineAdapter({
-  id: 'opencode', version: 5, supportedContractVersions: [5], directories: { global: '.config/opencode', project: '.opencode' },
+  id: 'opencode', version: 5, supportedContractVersions: [7], directories: { global: '.config/opencode', project: '.opencode' },
   mappedFields: {
     skill: ['schema_version', 'kind', 'id', 'description', 'display_name', 'instructions', 'resources', 'activation'],
     command: ['schema_version', 'kind', 'id', 'description', 'workflow'],
@@ -41,8 +41,7 @@ export const opencode = defineAdapter({
       }
       return compatibility(asset, 'Native command with inline workflow and free-form arguments.', issues);
     }
-    if (d.activation === 'explicit') issues.push(issue('activation', 'limited', 'V2 hides this skill from automatic advertisement.', 'The skill can still be loaded by ID without a user request; advertisement control does not fully enforce explicit invocation.'));
-    return compatibility(asset, 'Native skill discovery.', issues);
+    return compatibility(asset, 'Native skill discovery and automatic invocation control.');
   },
   render(asset, catalog): OutputFile[] {
     const d = asset.definition;

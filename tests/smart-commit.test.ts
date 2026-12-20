@@ -17,6 +17,6 @@ test('smart-commit stays explicit and renders without bundled helpers on every a
     assert.ok(!output.some(f => f.path.includes('/scripts/')));
     if (id === 'codex') assert.equal(parse(output.find(f => f.path.endsWith('/openai.yaml'))!.content.toString()).policy.allow_implicit_invocation, false);
     if (id === 'claude-code' || id === 'pi') assert.equal(metadata['disable-model-invocation'], true);
-    if (id === 'opencode') assert.equal(adapter.check(skill, catalog).status, 'limited');
+    assert.equal(adapter.check(skill, catalog).status, 'supported');
   }
 });

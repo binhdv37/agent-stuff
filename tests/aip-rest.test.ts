@@ -9,10 +9,10 @@ import { getAdapter } from '../adapters/index.js';
 import { applyInstall, planInstall, targetContext } from '../tool/src/installation/index.js';
 
 const targets = {
-  codex: { project: '.agents', global: '.agents', limited: ['argument_hint'] },
-  'claude-code': { project: '.claude', global: '.claude', limited: [] },
-  opencode: { project: '.opencode', global: '.config/opencode', limited: ['activation', 'argument_hint'] },
-  pi: { project: '.pi', global: '.pi/agent', limited: ['activation', 'argument_hint'] },
+  codex: { project: '.agents', global: '.agents', notices: ['argument_hint'] },
+  'claude-code': { project: '.claude', global: '.claude', notices: [] },
+  opencode: { project: '.opencode', global: '.config/opencode', notices: ['argument_hint'] },
+  pi: { project: '.pi', global: '.pi/agent', notices: ['argument_hint'] },
 } as const;
 
 for (const harness of ['codex', 'claude-code', 'opencode', 'pi'] as const) {
@@ -29,8 +29,8 @@ for (const harness of ['codex', 'claude-code', 'opencode', 'pi'] as const) {
     const adapter = getAdapter(harness);
     const target = targets[harness];
     const report = adapter.check(skill, catalog);
-    assert.equal(report.status, target.limited.length ? 'limited' : 'supported');
-    assert.deepEqual(report.issues.map(issue => issue.field).sort(), target.limited);
+    assert.equal(report.status, 'supported');
+    assert.deepEqual(report.notices.map(notice => notice.field).sort(), target.notices);
     const references = (await readdir(path.join(source, 'references'))).sort();
     assert.equal(references.length, 9);
     assert.deepEqual([...skill.resources.keys()].sort(), references.map(file => `references/${file}`));

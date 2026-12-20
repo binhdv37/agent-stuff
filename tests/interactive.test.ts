@@ -168,16 +168,24 @@ test('compatibility preserves every affected field and effect, grouping shared e
   const adapter = getAdapter('claude-code');
   const results = [...catalog.values()].map(asset => adapter.check(asset, catalog));
   const formatted = formatCompatibility(results, 160);
+  const [table, notes] = formatted.split('\n\nNotes\n');
   const normalized = formatted.replace(/\s+/g, ' ');
-  assert.match(formatted, /Item\s+\| Support\s+\| Details/);
+  assert.match(table!, /Item\s+\| Support\s+\| Notes/);
   assert.match(formatted, /Full/);
-  assert.match(formatted, /Limited/);
+  assert.match(formatted, /Info:/);
   assert.match(formatted, /Not supported/);
   assert.doesNotMatch(formatted, /Native skill|<skill-name>/);
   for (const result of results) {
-    assert.ok(formatted.includes(result.asset));
-    for (const issue of result.issues) {
-      assert.ok(formatted.includes(issue.field), issue.field);
+    const row = table!.split('\n').find(line => line.split('|')[0]?.trim() === result.asset);
+    assert.ok(row, result.asset);
+    const references = row.split('|')[2]!.trim();
+    if (!result.issues.length && !result.notices.length && result.status === 'supported') assert.equal(references, '—');
+    else {
+      assert.match(references, /^\[\d+\]( \[\d+\])*$/);
+      for (const reference of references.split(' ')) assert.ok(notes!.includes(`${reference} `));
+    }
+    for (const issue of [...result.issues, ...result.notices]) {
+      assert.ok(notes!.includes(issue.field), issue.field);
       const effect = (issue.effect || issue.reason).replace(/\s+/g, ' ');
       assert.equal(normalized.split(effect).length - 1, 1, effect);
     }
@@ -196,12 +204,12 @@ test('compatibility wraps columns and uses compact rows on narrow terminals with
     const normalized = formatted.replace(/\s+/g, ' ');
     for (const result of results) {
       assert.ok(normalized.includes(result.asset));
-      for (const issue of result.issues) {
+      for (const issue of [...result.issues, ...result.notices]) {
         assert.ok(normalized.includes(issue.field), issue.field);
         assert.ok(normalized.includes((issue.effect || issue.reason).replace(/\s+/g, ' ')));
       }
     }
-    if (width < 68) assert.match(formatted, /Support: Limited/);
+    if (width < 68) assert.match(formatted, /Support: Full\nNotes: \[\d+\]/);
     else assert.match(formatted, /Item\s+\| Support/);
   }
 });
@@ -215,10 +223,10 @@ test('verbose compatibility includes every field reason and effect within the te
   assert.ok(formatted.split('\n').every(line => line.length <= 60));
   assert.doesNotMatch(formatted, /\u001b\[/);
   for (const result of results) {
-    assert.ok(normalized.includes(`Limited: ${result.asset}`));
-    for (const issue of result.issues) {
-      assert.ok(normalized.includes(`${issue.field} [${issue.status}]: ${issue.reason}`));
-      assert.ok(normalized.includes(`Effect: ${issue.effect}`));
+    assert.ok(normalized.includes(`Full: ${result.asset}`));
+    for (const notice of result.notices) {
+      assert.ok(normalized.includes(`${notice.field} [notice]: ${notice.reason}`));
+      assert.ok(normalized.includes(`Effect: ${notice.effect}`));
     }
   }
   let seen = '';
@@ -354,7 +362,7 @@ test('progress follows the real operation, finishes before usage guidance, and s
   assert.deepEqual(events, ['start: Installing selected items', 'update: 1', 'error: Could not apply changes']);
 });
 
-test('flag-driven installs, updates, uninstalls and limitation gates still work without prompts', async t => {
+test('flag-driven skill notices do not gate install, update or uninstall', async t => {
   const dir = await temporary(t);
   const cli = path.resolve('dist/tool/src/cli.js');
   for (const id of adapterIds) {
@@ -362,28 +370,18 @@ test('flag-driven installs, updates, uninstalls and limitation gates still work 
       const base = path.join(dir, `${id}-${scope}`);
       await mkdir(base);
       const env = { ...process.env, HOME: base };
-      const flags = ['--agent', id, '--scope', scope, '--project', base, '--only', 'skill/bdv-teach', '--yes'];
+      const flags = ['--agent', id, '--scope', scope, '--project', base, '--only', 'skill/bdv-handoff', '--yes'];
       const context = await targetContext(scope, base, base, id);
-      if (id === 'opencode') {
-        const rejected = spawnSync(process.execPath, [cli, 'install', ...flags], { env, encoding: 'utf8' });
-        assert.equal(rejected.status, 1);
-        assert.match(rejected.stderr, /--accept-limitations/);
-        assert.doesNotMatch(rejected.stdout, /^(create|update|remove|unchanged) /m);
-        assert.equal(await readManifest(context), null);
-        const unacceptedPreview = spawnSync(process.execPath, [cli, 'install', ...flags, '--dry-run'], { env, encoding: 'utf8' });
-        assert.equal(unacceptedPreview.status, 0, unacceptedPreview.stderr);
-        assert.match(unacceptedPreview.stdout, /Files: \d+ create/);
-        assert.equal(await readManifest(context), null);
-      }
-      flags.push('--accept-limitations');
       const preview = execFileSync(process.execPath, [cli, 'install', ...flags, '--dry-run'], { env, encoding: 'utf8' });
       assert.match(preview, /Files: \d+ create/);
       assert.equal(await readManifest(context), null);
       const installed = execFileSync(process.execPath, [cli, 'install', ...flags], { env, encoding: 'utf8' });
       assert.match(installed, /install complete/);
+      assert.match(installed, /skill\/bdv-handoff\s+\| Full\s+\| \[\d+\]/);
+      assert.match(installed, /Info:/);
       assert.doesNotMatch(installed, /\u001b\[/);
       const manifest = (await readManifest(context))!;
-      assert.deepEqual([...new Set(manifest.files.map(f => f.asset))], ['skill/bdv-teach']);
+      assert.deepEqual([...new Set(manifest.files.map(f => f.asset))], ['skill/bdv-handoff']);
       assert.ok(await readFile(path.join(context.target, manifest.files[0]!.path)));
       assert.match(execFileSync(process.execPath, [cli, 'update', ...flags], { env, encoding: 'utf8' }), /update complete/);
       assert.match(execFileSync(process.execPath, [cli, 'uninstall', ...flags], { env, encoding: 'utf8' }), /uninstall complete/);
@@ -415,7 +413,7 @@ test('CLI compact and verbose previews show compatibility once and leave targets
       const normalized = compatibility!.replace(/\s+/g, ' ');
       for (const checked of results) {
         assert.ok(normalized.includes(checked.asset));
-        for (const issue of checked.issues) {
+        for (const issue of [...checked.issues, ...checked.notices]) {
           assert.ok(normalized.includes(issue.field));
           assert.ok(normalized.includes(issue.effect));
           if (verbose) assert.ok(normalized.includes(issue.reason));
@@ -473,7 +471,8 @@ test('CLI argument and selection errors name the cause, give a fix, and never mu
     { name: 'unknown command', args: ['instal'], patterns: [/Unknown command "instal"/, /Choose list/, /agent-stuff --help/] },
     { name: 'extra positional', args: ['install', 'bdv-teach'],
       patterns: [/Unexpected argument "bdv-teach"/, /select items with --only/] },
-    { name: 'unaccepted limitations', args: [...flags, '--source', path.resolve('tests/fixtures'), '--only', 'skill/bdv-handoff'],
+    { name: 'unaccepted limitations', args: ['--agent', 'opencode', ...target, '--source', path.resolve('tests/fixtures'),
+      '--only', 'command/bdv-change-report'],
       patterns: [/No files changed/, /--accept-limitations/, /--yes alone does not accept limitations/] },
   ];
   for (const scenario of cases) {

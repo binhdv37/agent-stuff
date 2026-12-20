@@ -25,7 +25,8 @@ export function getDocs(topic: DocsTopic): string {
         const fallback = 'default' in property ? JSON.stringify(property.default) : '—';
         const type = property.const !== undefined ? JSON.stringify(property.const)
           : property.enum ? property.enum.join(' / ') : property.type;
-        return `| ${name} | ${type} | ${required} | ${fallback} | ${meaning.category} | ${meaning.description} |`;
+        const omission = meaning.omission === 'notice' ? ' An unmapped value produces an informational notice.' : '';
+        return `| ${name} | ${type} | ${required} | ${fallback} | ${meaning.category} | ${meaning.description}${omission} |`;
       });
       return `## ${kind}\n\n| Field | Type / values | Required | Default | Category | Meaning |\n|---|---|---|---|---|---|\n${rows.join('\n')}`;
     });

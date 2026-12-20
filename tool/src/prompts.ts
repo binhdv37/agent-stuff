@@ -170,59 +170,76 @@ function wrap(value: string, width: number): string[] {
 export function formatCompatibility(results: Compatibility[], width: number, verbose = false): string {
   if (!results.length) return 'No items to review.';
   width = Math.max(16, width);
-  const statuses = { supported: 'Full', limited: 'Limited', unsupported: 'Not supported' };
+  const statuses = { supported: 'Full', limited: 'Limited', unsupported: 'Not supported', notice: 'Info' };
+  const entries = results.map(result => ({
+    ...result,
+    details: [...result.issues, ...result.notices.map(notice => ({ ...notice, status: 'notice' as const }))],
+  }));
   if (verbose) {
-    return results.map(result => [
-      ...wrap(`${statuses[result.status]}: ${result.asset}${result.issues.length ? '' : `: ${result.reason}`}`, width),
-      ...result.issues.flatMap(issue => [
+    return entries.map(result => [
+      ...wrap(`${statuses[result.status]}: ${result.asset}${result.details.length ? '' : `: ${result.reason}`}`, width),
+      ...result.details.flatMap(issue => [
         ...wrap(`${issue.field} [${issue.status}]: ${issue.reason}`, width - 2).map(line => `  ${line}`),
         ...wrap(`Effect: ${issue.effect}`, width - 4).map(line => `    ${line}`),
       ]),
     ].join('\n')).join('\n\n');
   }
-  const notes = new Map<string, { id: number; text: string }>();
-  const reference = (status: string, text: string): number => {
+  const notes = new Map<string, { id: number; text: string; fields: Map<string, Set<string>> }>();
+  const reference = (status: string, text: string) => {
     const key = JSON.stringify([status, text]);
-    if (!notes.has(key)) notes.set(key, { id: notes.size + 1, text: `${status}: ${text}` });
-    return notes.get(key)!.id;
+    if (!notes.has(key)) notes.set(key, { id: notes.size + 1, text: `${status}: ${text}`, fields: new Map() });
+    return notes.get(key)!;
   };
-  const rows = results.map(result => {
-    const fields = new Map<number, Set<string>>();
-    for (const issue of result.issues) {
-      const id = reference(statuses[issue.status], issue.effect || issue.reason);
-      if (!fields.has(id)) fields.set(id, new Set());
-      fields.get(id)!.add(issue.field);
+  const rows = entries.map(result => {
+    const references = new Set<number>();
+    for (const issue of result.details) {
+      const note = reference(statuses[issue.status], issue.effect || issue.reason);
+      references.add(note.id);
+      if (!note.fields.has(result.asset)) note.fields.set(result.asset, new Set());
+      note.fields.get(result.asset)!.add(issue.field);
     }
-    const details = [...fields].map(([id, names]) => `${[...names].join(', ')} [${id}]`).join('; ')
-      || (result.status === 'supported' ? '—' : `See [${reference(statuses[result.status], result.reason)}]`);
-    return [result.asset, statuses[result.status], details];
+    if (!result.issues.length && result.status !== 'supported') {
+      references.add(reference(statuses[result.status], result.reason).id);
+    }
+    return [result.asset, statuses[result.status], [...references].map(id => `[${id}]`).join(' ') || '—'];
   });
   let lines: string[];
   if (width < 68) {
-    lines = rows.flatMap(([asset, status, details]) => [
+    lines = rows.flatMap(([asset, status, references]) => [
       ...wrap(asset!, width), ...wrap(`Support: ${status}`, width),
-      ...(details === '—' ? [] : wrap(`Details: ${details}`, width)), '',
+      ...(references === '—' ? [] : wrap(`Notes: ${references}`, width)), '',
     ]);
   } else {
     const longest = Math.max(4, ...rows.map(row => row[0]!.length));
     const statusWidth = Math.max(7, ...rows.map(row => row[1]!.length));
     const itemWidth = Math.min(longest, Math.max(4, width - statusWidth - 6 - 12));
-    const widths = [itemWidth, statusWidth, width - itemWidth - statusWidth - 6];
+    const noteWidth = Math.max(5, ...rows.map(row => row[2]!.length));
+    const widths = [itemWidth, statusWidth, Math.min(noteWidth, width - itemWidth - statusWidth - 6)];
     const renderRow = (row: string[]): string[] => {
       const cells = row.map((cell, index) => wrap(cell, widths[index]!));
       return Array.from({ length: Math.max(...cells.map(cell => cell.length)) }, (_, index) =>
         cells.map((cell, column) => (cell[index] ?? '').padEnd(widths[column]!)).join(' | ').trimEnd());
     };
     lines = [
-      ...renderRow(['Item', 'Support', 'Details']), widths.map(w => '-'.repeat(w)).join('-+-'),
+      ...renderRow(['Item', 'Support', 'Notes']), widths.map(w => '-'.repeat(w)).join('-+-'),
       ...rows.flatMap(renderRow),
     ];
   }
   if (notes.size) {
     lines.push('', 'Notes');
-    for (const { id, text } of notes.values()) {
+    for (const { id, text, fields } of notes.values()) {
       const prefix = `[${id}] `;
-      lines.push(...wrap(text, width - prefix.length).map((line, index) => `${index ? ' '.repeat(prefix.length) : prefix}${line}`));
+      const indent = ' '.repeat(prefix.length);
+      const affected = [...fields].map(([asset, names]) => ({ asset, names: [...names].sort().join(', ') }));
+      const common = affected[0]?.names;
+      const sameFields = affected.every(entry => entry.names === common);
+      const description = sameFields && common ? `${text} (${common})` : text;
+      lines.push(...wrap(description, width - prefix.length).map((line, index) => `${index ? indent : prefix}${line}`));
+      if (!sameFields) {
+        for (const { asset, names } of affected) {
+          lines.push(...wrap(`${asset}: ${names}`, width - indent.length).map(line => `${indent}${line}`));
+        }
+      }
     }
   }
   return lines.join('\n').trimEnd();

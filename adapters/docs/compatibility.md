@@ -1,17 +1,17 @@
 # Tương thích adapter
 
 Trạng thái dưới đây là implementation hiện tại: OpenCode/Claude Code revision **5**,
-Codex revision **4**, Pi revision **1**, core contract **5**, YAML schema **1**. Supported mapping không đồng nghĩa workflow đã
+Codex revision **4**, Pi revision **1**, core contract **7**, YAML schema **1**. Supported mapping không đồng nghĩa workflow đã
 verified; kết quả từng stuff nằm ở [verification](../../verification/README.md).
 
 ## Hỗ trợ
 
 | Harness | Skills | Commands | Agents |
 |---|---|---|---|
-| OpenCode V2 | Skills/resources, display_name; explicit activation limited | Command riêng inline skill | Primary và delegated, không policy hoặc policy được mapping |
+| OpenCode V2 | Skills/resources, display_name, tắt tự gọi skill | Command riêng inline skill | Primary và delegated, không policy hoặc policy được mapping |
 | Codex | Skills/resources, UI metadata, invocation policy | Dùng skill tương ứng; command riêng unsupported | Unsupported |
 | Claude Code | Skills/resources, slash entry, invocation policy | Dùng skill slash command; command riêng unsupported | Delegated không policy hoặc policy chỉ đọc được mapping; primary và policy khác unsupported |
-| Pi 1.5.2 | Skills/resources; explicit activation limited | Prompt templates inline workflow không resources/placeholder | Unsupported |
+| Pi 1.5.2 | Skills/resources, tắt tự gọi skill | Prompt templates inline workflow không resources/placeholder | Unsupported |
 
 Unsupported ở đây phản ánh adapter, không khẳng định harness thiếu capability.
 `install_with` được installer xử lý trước render và có thể bị user bỏ chọn; không
@@ -19,19 +19,21 @@ thay đổi native permissions. Compatibility của từng companion vẫn đư�
 
 | Field đã khai báo nhưng chưa mapping | Hệ quả |
 |---|---|
-| Codex: argument_hint | Không render input hint; báo limited |
-| Pi skill: display_name, short_description, argument_hint; command: display_name, short_description | Không render UI/input metadata tương ứng; báo limited |
-| Claude Code: display_name, short_description | Không render UI metadata; báo limited |
-| OpenCode skill: short_description, argument_hint | Không render summary/input hint; báo limited |
+| Codex skill: argument_hint | Báo notice cho input hint bị bỏ |
+| Pi skill: display_name, short_description, argument_hint | Báo notice cho metadata bị bỏ |
+| Pi command: display_name, short_description | Báo limited |
+| Claude Code skill: display_name, short_description | Báo notice cho metadata bị bỏ |
+| Claude Code agent: display_name, short_description | Báo limited |
+| OpenCode skill: short_description, argument_hint | Báo notice cho metadata bị bỏ |
 | OpenCode agent/command: display_name, short_description; command: argument_hint | Không render UI/input hint; báo limited; command argument wrapper giữ nguyên |
 
 Adapter OpenCode V2 giữ nguyên `description` từ core. Skill explicit dùng
-`metadata.opencode/autoinvoke: false` để ẩn khỏi danh sách quảng bá. Skill vẫn
-có thể được nạp bằng ID chính xác nếu quyền cho phép, nên activation vẫn
-`limited`. Skill matching-request không sinh flag này và vẫn được quảng bá
+`metadata.opencode/autoinvoke: false` để ẩn khỏi danh sách quảng bá. Người dùng
+có thể gọi bằng `@<skill-id>` khi quyền cho phép. Skill matching-request không
+sinh flag này và vẫn được quảng bá
 khi quyền cho phép. Target đã kiểm là 2.2.7; không duy trì tương thích V1,
 CLI installer chưa gate client version.
-Limited cần chấp nhận trước apply. `--yes` không chấp nhận thay; `--compatible-only`
+Notice không đổi trạng thái support. Limited cần chấp nhận trước apply. `--yes` không chấp nhận thay; `--compatible-only`
 chỉ chủ động bỏ selection unsupported, không vượt contract mismatch. Installer
 không sửa shared config. Xem [CLI](../../tool/README.md) cho lifecycle/conflict.
 
@@ -39,9 +41,8 @@ không sửa shared config. Xem [CLI](../../tool/README.md) cho lifecycle/confli
 
 Pi revision 1 dùng `disable-model-invocation: true` cho explicit skills, giữ nguyên
 ID, description, body và resources. Skill bị ẩn khỏi model advertisement nhưng
-`/skill:<id>` vẫn nạp được. Báo limited vì yêu cầu workflow bằng ngôn ngữ tự nhiên
-có thể không discover skill; ẩn advertisement không cấm đọc path đã biết.
-Matching-request skills được advertise, không bảo đảm model tự chọn.
+`/skill:<id>` vẫn nạp được. Matching-request skills được advertise, không bảo đảm
+model tự chọn.
 
 Commands render thành `prompts/<id>.md`, inline body của skill với `$ARGUMENTS` và
 `argument-hint` nếu khai báo. Chặn workflow có resources hoặc cú pháp substitution

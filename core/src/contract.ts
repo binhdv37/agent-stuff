@@ -32,6 +32,7 @@ const rules = [
   'Omitted agent policy leaves permissions to the harness and environment; adapters emit no permission overrides. A present policy retains deny defaults, including an empty policy. A delegate without policy does not satisfy restricted delegation_targets.',
   'Execution policies require enforcement. Shell access that bypasses write restrictions cannot satisfy the policy; enforcement feasibility is outside YAML validation.',
   'Categories describe meaning: structure is format/identity; metadata is display-only; content is instructions/descriptions/resources; behavior controls use; enforcement requires permissions. A category alone does not permit dropping a field.',
+  'Metadata annotated with omission: notice may be omitted when the harness has no mapping. Report the omission without lowering compatibility.',
   'Unrecognized behavioral fields or unpreserved mandatory content/permissions block use. Other interpretation limits, including display-only metadata omissions, must be disclosed. Prompt instructions cannot replace permissions.',
   'Contract version is independent of YAML schema_version. Public API, schema, default, meaning, or constraint changes require a contract version increment; wording-only changes do not. Interpreting definitions requires declared version support; unsupported versions must be rejected.',
 ];
@@ -45,7 +46,11 @@ function fieldMeanings(schema: CoreSchema, prefix = ''): Record<string, FieldMea
         !['structure', 'metadata', 'content', 'behavior', 'enforcement'].includes(category)) {
       throw new Error(`Missing core field metadata: ${key}`);
     }
-    fields[key] = { category, description: property.description };
+    const omission = property['x-core-omission'];
+    if (omission !== undefined && (category !== 'metadata' || omission !== 'notice')) {
+      throw new Error(`Invalid core field omission metadata: ${key}`);
+    }
+    fields[key] = { category, description: property.description, ...(omission ? { omission } : {}) };
     Object.assign(fields, fieldMeanings(property, `${key}.`));
   }
   return fields;
@@ -62,5 +67,5 @@ export function getContract(): CoreContract {
       fields: fieldMeanings(jsonSchema),
     };
   }
-  return { contractVersion: 5, definitionSchemaVersion: 1, kinds, rules: [...rules] };
+  return { contractVersion: 7, definitionSchemaVersion: 1, kinds, rules: [...rules] };
 }

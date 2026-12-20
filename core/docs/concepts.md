@@ -15,15 +15,12 @@ a workflow, reference guidance, templates, or scripts.
 
 Skills commonly use **progressive disclosure**: a name and description support
 discovery, while full instructions and supporting resources are loaded as needed.
-This is separate from who may invoke the skill. Core defines two activation modes:
+Core defines two activation modes for automatic skill selection:
 
-- `explicit` (default): the user must explicitly request the workflow or name the
-  skill. An exact skill name is not required when the workflow is clearly requested.
+- `explicit` (default): disable automatic invocation. Use the harness's manual
+  invocation entry point.
 - `matching-request`: the model may select the skill when the request matches its
   purpose. This permits automatic invocation; it does not guarantee it.
-
-An explicit-only skill can still load on demand. Activation describes when using
-the skill is permitted, not how its content is loaded.
 
 ### Command
 

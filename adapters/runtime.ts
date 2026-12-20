@@ -1,5 +1,5 @@
 import { getContract, type Asset, type CoreContract, type CoreSchema, type StuffKind } from '../core/src/index.js';
-import type { Adapter, Compatibility, CompatibilityIssue } from './types.js';
+import type { Adapter, Compatibility, CompatibilityIssue, CompatibilityNotice } from './types.js';
 
 // Pin the field vocabulary understood by these adapters; do not derive it from
 // an upgraded core at module load time, which would silently accept new fields.
@@ -29,10 +29,11 @@ export function issue(field: string, status: CompatibilityIssue['status'], reaso
   return { field, status, reason, effect };
 }
 
-export function compatibility(asset: Asset, supportedReason: string, issues: CompatibilityIssue[] = []): Compatibility {
+export function compatibility(asset: Asset, supportedReason: string, issues: CompatibilityIssue[] = [],
+  notices: CompatibilityNotice[] = []): Compatibility {
   const status = issues.some(i => i.status === 'unsupported') ? 'unsupported'
     : issues.length ? 'limited' : 'supported';
-  return { asset: asset.key, status, reason: issues.length ? issues.map(i => `${i.field}: ${i.reason}`).join('; ') : supportedReason, issues };
+  return { asset: asset.key, status, reason: issues.length ? issues.map(i => `${i.field}: ${i.reason}`).join('; ') : supportedReason, issues, notices };
 }
 
 function assertContract(adapter: AdapterImplementation, contract: CoreContract): void {
@@ -81,14 +82,19 @@ export function defineAdapter(implementation: AdapterImplementation, readContrac
     const result = spec.check(asset, catalog);
     if (result.status === 'unsupported') return result;
     const mapped = spec.mappedFields[kind] ?? [];
+    const issues = [...result.issues];
+    const notices = [...result.notices];
     // Installation companions are consumed by the installer, never native permissions.
-    const omitted = fields.filter(f => f !== 'install_with' && !mapped.includes(f)).map(field => {
-      const metadata = contract.kinds[kind].fields[field]!.category === 'metadata';
-      return issue(field, metadata ? 'limited' : 'unsupported', 'This adapter does not map this field.',
-        metadata ? 'The supplied display/input hint metadata is omitted from installed files.'
-          : 'Required content or behavior cannot be preserved; installation is blocked.');
-    });
-    return compatibility(asset, result.reason, [...result.issues, ...omitted]);
+    for (const field of fields) {
+      if (field === 'install_with' || mapped.includes(field)) continue;
+      const { category, omission } = contract.kinds[kind].fields[field]!;
+      const reason = 'This adapter does not map this field.';
+      const effect = 'The supplied display/input hint metadata is omitted from installed files.';
+      if (category === 'metadata' && omission === 'notice') notices.push({ field, reason, effect });
+      else if (category === 'metadata') issues.push(issue(field, 'limited', reason, effect));
+      else issues.push(issue(field, 'unsupported', reason, 'Required content or behavior cannot be preserved; installation is blocked.'));
+    }
+    return compatibility(asset, result.reason, issues, notices);
   };
   const adapter: Adapter = { id: spec.id, version: spec.version, directories: Object.freeze({ ...spec.directories }),
     supportedContractVersions: spec.supportedContractVersions, check,

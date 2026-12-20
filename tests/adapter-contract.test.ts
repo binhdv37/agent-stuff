@@ -29,14 +29,14 @@ test('contract version and field vocabulary drift block both check and direct re
   ]) {
     const contract = getContract();
     mutate(contract);
-    const adapter = defineAdapter({ id: 'codex', version: 3, supportedContractVersions: [5],
+    const adapter = defineAdapter({ id: 'codex', version: 3, supportedContractVersions: [7],
       directories: { global: '.agents', project: '.agents' }, mappedFields: {},
       check(a) { calls++; return compatibility(a, 'should not run'); },
       render() { calls++; return []; },
     }, () => contract);
     assert.throws(() => adapter.check(asset, catalog), AdapterContractError);
     const render = adapter.render;
-    assert.throws(() => render(asset, catalog), /expected core contract \[5\], actual/);
+    assert.throws(() => render(asset, catalog), /expected core contract \[7\], actual/);
   }
   assert.equal(calls, 0);
 });
@@ -53,7 +53,7 @@ test('unknown definition fields and unmapped behavior cannot be silently rendere
     assert.throws(() => adapter.render(asset, catalog), /future_behavior/);
   }
   let rendered = false;
-  const adapter = defineAdapter({ id: 'codex', version: 3, supportedContractVersions: [5],
+  const adapter = defineAdapter({ id: 'codex', version: 3, supportedContractVersions: [7],
     directories: { global: '.agents', project: '.agents' },
     mappedFields: { skill: ['schema_version', 'kind', 'id', 'description', 'instructions', 'resources'] },
     check(a) { return compatibility(a, 'native output'); },
@@ -64,21 +64,25 @@ test('unknown definition fields and unmapped behavior cannot be silently rendere
   assert.equal(rendered, false);
 });
 
-test('metadata omissions are explicit limitations and policy combinations aggregate blockers', async () => {
+test('skill metadata omissions are notices and policy combinations aggregate blockers', async () => {
   const catalog = await loadCatalog('core');
   const asset = catalog.get('skill/bdv-handoff')!;
   const expected = {
     codex: ['argument_hint'],
     'claude-code': ['display_name', 'short_description'],
-    opencode: ['activation', 'argument_hint', 'short_description'],
-    pi: ['activation', 'argument_hint', 'display_name', 'short_description'],
+    opencode: ['argument_hint', 'short_description'],
+    pi: ['argument_hint', 'display_name', 'short_description'],
   };
   for (const adapter of adapters) {
     const result = adapter.check(asset, catalog);
-    assert.equal(result.status, 'limited');
-    assert.deepEqual(result.issues.map(i => i.field).sort(), expected[adapter.id].sort());
-    assert.ok(result.issues.every(i => i.reason && i.effect && i.status === 'limited'));
+    assert.equal(result.status, 'supported');
+    assert.deepEqual(result.issues, []);
+    assert.deepEqual(result.notices.map(notice => notice.field).sort(), expected[adapter.id].sort());
+    assert.ok(result.notices.every(notice => notice.reason && notice.effect));
     assert.ok(adapter.render(asset, catalog).length);
+    for (const item of catalog.values()) {
+      if (item.definition.kind === 'skill') assert.equal(adapter.check(item, catalog).status, 'supported', item.key);
+    }
   }
   const agent = structuredClone(catalog.get('agent/solution-architect')!);
   if (agent.definition.kind !== 'agent') throw new Error('Expected agent');
@@ -109,7 +113,6 @@ test('skill activation controls native settings without changing descriptions or
     for (const activation of ['explicit', 'matching-request'] as const) for (const adapter of adapters) {
       const asset: Asset = { ...original, definition: { ...original.definition, activation } };
       const explicit = activation === 'explicit';
-      const limited = explicit && (adapter.id === 'opencode' || adapter.id === 'pi');
       const context = `${source} / ${adapter.id} / ${activation}`;
       const files = adapter.render(asset, catalog);
       const skill = files.find(file => file.path === `skills/${id}/SKILL.md`)!.content;
@@ -122,8 +125,7 @@ test('skill activation controls native settings without changing descriptions or
       for (const resource of resources) {
         assert.deepEqual(files.find(file => file.path === resource.path)?.content, resource.bytes, context);
       }
-      assert.equal(adapter.check(asset, catalog).issues.find(issue => issue.field === 'activation')?.status,
-        limited ? 'limited' : undefined, context);
+      assert.ok(!adapter.check(asset, catalog).issues.some(issue => issue.field === 'activation'), context);
       if (adapter.id === 'codex') {
         const config = parse(files.find(file => file.path === `skills/${id}/agents/openai.yaml`)!.content.toString());
         assert.equal(config.policy.allow_implicit_invocation, !explicit, context);
@@ -197,33 +199,35 @@ test('adapters operate independently with core and dependencies, without tool fi
   const catalog = await loadCatalog('core');
   const asset = catalog.get('skill/bdv-teach')!;
   for (const adapter of api.adapters) {
-    assert.deepEqual(adapter.supportedContractVersions, [5]);
+    assert.deepEqual(adapter.supportedContractVersions, [7]);
     assert.notEqual(adapter.check(asset, catalog).status, 'unsupported');
     assert.ok(adapter.render(asset, catalog).length);
   }
 });
 
-test('CLI refuses limited metadata until accepted and retains legacy manifest compatibility', async t => {
+test('CLI requires acceptance for limited command metadata alongside skill notices and retains legacy manifest compatibility', async t => {
   const root = await temporary(t);
   const cli = path.resolve('dist/tool/src/cli.js');
-  const args = ['install', '--agent', 'codex', '--scope', 'project', '--project', root,
-    '--source', path.resolve('tests/fixtures'), '--only', 'skill/bdv-handoff', '--yes'];
+  const args = ['install', '--agent', 'opencode', '--scope', 'project', '--project', root,
+    '--source', path.resolve('tests/fixtures'), '--only', 'skill/bdv-handoff',
+    '--only', 'command/bdv-change-report', '--yes'];
   assert.throws(() => execFileSync(process.execPath, [cli, ...args], { encoding: 'utf8', stdio: 'pipe' }),
     (error: unknown) => {
       const e = error as { stdout: string; stderr: string };
       assert.match(e.stdout, /argument_hint/);
-      assert.match(e.stdout, /Limited/);
+      assert.match(e.stdout, /skill\/bdv-handoff\s+\| Full\s+\| \[\d+\]/);
+      assert.match(e.stdout, /command\/bdv-change-report\s+\| Limited\s+\| \[\d+\]/);
       assert.match(e.stdout.replace(/\s+/g, ' '), /supplied display\/input hint metadata is omitted/);
       assert.doesNotMatch(e.stdout, /Review changes/);
       assert.doesNotMatch(e.stdout, /^(create|update|remove|unchanged) /m);
       return /accept-limitations/.test(e.stderr);
     });
-  await assert.rejects(access(path.join(root, '.agents')));
+  await assert.rejects(access(path.join(root, '.opencode')));
   await assert.rejects(access(path.join(root, '.agent-stuff')));
   execFileSync(process.execPath, [cli, ...args, '--accept-limitations'], { stdio: 'pipe' });
-  const context = await targetContext('project', root, root, 'codex');
+  const context = await targetContext('project', root, root, 'opencode');
   const manifest = (await readManifest(context))!;
-  assert.equal(manifest.adapter_version, 4);
+  assert.equal(manifest.adapter_version, 5);
   await writeFile(context.manifest, JSON.stringify({ ...manifest, adapter_version: 1 }));
   assert.equal((await readManifest(context))!.adapter_version, 1);
   assert.ok((await planUninstall(context)).changes.every(c => c.action === 'remove'));
@@ -258,13 +262,13 @@ test('CLI contract mismatch is blocked before writes in both scopes, even with b
   await symlink(path.resolve('node_modules'), path.join(source, 'node_modules'));
   const file = path.join(source, 'dist/core/src/contract.js');
   const before = await readFile(file, 'utf8');
-  assert.match(before, /contractVersion: 5/);
-  await writeFile(file, before.replace('contractVersion: 5', 'contractVersion: 99'));
+  assert.match(before, /contractVersion: 7/);
+  await writeFile(file, before.replace('contractVersion: 7', 'contractVersion: 99'));
   for (const scope of ['global', 'project']) {
     assert.throws(() => execFileSync(process.execPath, [path.join(source, 'dist/tool/src/cli.js'),
       'install', '--agent', 'codex', '--scope', scope, '--project', project, '--source', source,
       '--only', 'skill/bdv-api-handoff', '--yes', '--compatible-only', '--accept-limitations'],
-    { env: { ...process.env, HOME: home }, encoding: 'utf8', stdio: 'pipe' }), /expected core contract \[5\], actual 99/);
+    { env: { ...process.env, HOME: home }, encoding: 'utf8', stdio: 'pipe' }), /expected core contract \[7\], actual 99/);
     const target = scope === 'global' ? home : project;
     await assert.rejects(access(path.join(target, '.agents')));
     await assert.rejects(access(path.join(target, '.agent-stuff')));

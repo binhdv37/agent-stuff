@@ -1,12 +1,12 @@
 import type { Asset } from '../core/src/index.js';
 export const adapterIds = ['opencode', 'codex', 'claude-code', 'pi'] as const;
 export type AdapterId = typeof adapterIds[number];
-export type CompatibilityIssue = {
-  field: string; status: 'limited' | 'unsupported'; reason: string; effect: string;
-};
+export type CompatibilityNotice = { field: string; reason: string; effect: string };
+export type CompatibilityIssue = CompatibilityNotice & { status: 'limited' | 'unsupported' };
 export type Compatibility = {
   asset: string; status: 'supported' | 'limited' | 'unsupported'; reason: string;
   issues: CompatibilityIssue[];
+  notices: CompatibilityNotice[];
 };
 export type OutputFile = { asset: string; path: string; content: Buffer };
 export interface Adapter {

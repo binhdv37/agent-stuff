@@ -47,10 +47,14 @@ CLI báo các flags bắt buộc còn thiếu cùng lúc; lỗi input nêu flag/
 `--only` thiếu kind hoặc gõ sai gợi ý full key gần nhất; tên trùng giữa các kind
 được liệt kê để người dùng chọn rõ.
 
-Compatibility ở cả interactive và script dùng bảng Item/Support/Details, hoặc rows
-khi terminal hẹp; mỗi field bị ảnh hưởng dẫn tới note giải thích effect, effect chung chỉ xuất
-hiện một lần. Supported không in boilerplate invocation. Preview nêu target, tổng số
-file create/update/remove/unchanged và nhóm theo thư mục đích thay vì liệt kê từng
+Compatibility ở cả interactive và script dùng bảng Item/Support/Notes, hoặc từng dòng
+khi terminal hẹp. Cột Notes chỉ hiện số tham chiếu. Phần Notes bên dưới giải thích
+ảnh hưởng và liệt kê các field liên quan; giải thích chung chỉ xuất hiện một lần.
+Mục **Full** vẫn có thể trỏ tới notice về metadata hiển thị bị bỏ. Notice không
+cần chấp nhận trước khi cài.
+
+Preview nêu target, tổng số file create/update/remove/unchanged và nhóm theo thư
+mục đích thay vì liệt kê từng
 file; conflicts luôn hiện đầy đủ nguyên nhân và cách xử lý. `--verbose` hiện từng
 file với path tương đối với target và đầy đủ reason/effect cho mỗi field compatibility.
 Compatibility vẫn chỉ in một lần. Apply dùng progress bar tự
@@ -91,7 +95,7 @@ terminal width. Summary ưu tiên `short_description`, fallback mô tả đầu 
 kèm activation boilerplate; không sửa portable content. `--agent` đánh dấu supported,
 limited hoặc unsupported và vẫn giữ toàn bộ catalog. `list --json` trả
 `{schema_version: 1, agent, items}` với description nguyên vẹn, summary và compatibility
-đầy đủ (null khi không chọn agent), cùng `install_with`. Text list ghi companions
+đầy đủ, gồm `issues` và `notices` (null khi không chọn agent), cùng `install_with`. Text list ghi companions
 trước summary, vẫn rút gọn theo terminal width.
 
 `status` chỉ đọc managed manifests và so sánh hashes của tracked files; không cần

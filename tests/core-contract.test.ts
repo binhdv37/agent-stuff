@@ -8,7 +8,7 @@ import { getContract, getDocs, loadCatalog, CoreError, definitionSchema, type Do
 
 test('public contract covers every schema field including nested policy, without extra fields', () => {
   const contract = getContract();
-  assert.equal(contract.contractVersion, 5);
+  assert.equal(contract.contractVersion, 7);
   assert.equal(contract.definitionSchemaVersion, 1);
   assert.doesNotThrow(() => JSON.stringify(contract));
   for (const validator of definitionSchema.options) {
@@ -27,6 +27,11 @@ test('public contract covers every schema field including nested policy, without
   assert.equal(skill.properties!.activation!.description, contract.kinds.skill.fields.activation!.description);
   assert.equal(skill.properties!.activation!['x-core-category'], 'behavior');
   assert.ok(!skill.required!.includes('activation'));
+  for (const kind of Object.values(contract.kinds)) {
+    const advisory = Object.entries(kind.fields).filter(([, meaning]) => meaning.omission === 'notice').map(([field]) => field).sort();
+    assert.deepEqual(advisory, kind === contract.kinds.skill ? ['argument_hint', 'display_name', 'short_description'] : []);
+    for (const field of advisory) assert.equal(kind.schema.properties![field]!['x-core-omission'], 'notice');
+  }
   const policy = contract.kinds.agent.schema.properties!.policy!;
   assert.ok(!contract.kinds.agent.schema.required!.includes('policy'));
   assert.equal(Object.hasOwn(policy, 'default'), false);
@@ -106,7 +111,7 @@ test('compiled core runs independently with only its own files and declared depe
   const api = await import(pathToFileURL(path.join(directory, 'library/src/index.js')).href);
   const catalog = await api.loadCatalog(path.join(directory, 'catalog'));
   assert.equal(catalog.size, 13);
-  assert.equal(api.getContract().contractVersion, 5);
+  assert.equal(api.getContract().contractVersion, 7);
   assert.match(api.getDocs('concepts'), /i-agent/);
   assert.match(api.getDocs('format'), /definition.yaml/);
   assert.match(api.getDocs('api'), /Contract API/);

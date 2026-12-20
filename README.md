@@ -37,17 +37,15 @@ complete machine-readable output.
 
 | Tool | Skills | Commands | Agents |
 |---|---|---|---|
-| OpenCode V2 | Supported, including skill display names; explicit invocation remains limited | Separate commands | Primary and delegated agents, including implementation helpers |
+| OpenCode V2 | Supported, including display names and automatic invocation control | Separate commands | Primary and delegated agents, including implementation helpers |
 | Codex | Supported, including native invocation policy | Use the corresponding skills | Not mapped by this adapter |
 | Claude Code | Supported, also available as slash commands | Use skill slash commands | Not mapped by this adapter |
-| Pi | Skills/resources; explicit-only discovery is limited | Native prompt templates for resource-free workflows without argument placeholders | Not mapped by this adapter |
+| Pi | Skills/resources with automatic invocation control | Native prompt templates for resource-free workflows without argument placeholders | Not mapped by this adapter |
 
-Support describes the current adapters. Some metadata or activation behavior
-cannot be fully preserved; the installer shows the limitations before you apply
-changes. OpenCode V2 hides explicit-only skills from automatic advertisement and
-retains explicit-use instructions, but loading by ID remains possible. This does
-not fully enforce explicit invocation. The adapter targets V2, checked with 2.2.7;
-V1 compatibility is not maintained.
+Support describes the current adapters. The installer shows compatibility
+limitations before you apply changes. OpenCode V2 hides explicit skills from
+automatic discovery. Load one manually with `@<skill-id>`. The adapter targets
+V2, checked with 2.2.7; V1 compatibility is not maintained.
 
 See [compatibility](adapters/docs/compatibility.md) for details and version baselines, and
 [owner-testing records](verification/README.md) for confirmed use and known issues.

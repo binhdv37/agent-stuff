@@ -56,10 +56,10 @@ test('loader rejects symlink resources', async t => {
   await assert.rejects(loadCatalog(path.join(dir, 'core')), /Symlink not allowed/);
 });
 
-test('OpenCode reports explicit invocation limit and blocks unverified agent policy', async () => {
+test('OpenCode supports explicit activation and blocks unverified agent policy', async () => {
   const catalog = await loadCatalog(path.join(fixture, 'core'));
   const skill = catalog.get('skill/bdv-api-handoff')!;
-  assert.equal(opencode.check(skill, catalog).status, 'limited');
+  assert.equal(opencode.check(skill, catalog).status, 'supported');
   const files = opencode.render(skill, catalog);
   assert.equal(files.length, 2);
   const metadata = parse(files[0]!.content.toString().split('---')[1]!);
@@ -187,7 +187,7 @@ test('CLI builds and previews fixture without touching install target', async t 
   const context = await targetContext('project', dir, dir);
   await assert.rejects(readFile(context.manifest), { code: 'ENOENT' });
   await assert.rejects(readFile(path.join(context.target, 'skills/bdv-api-handoff/SKILL.md')), { code: 'ENOENT' });
-  assert.match(run('install', ...args, '--scope', 'project', '--project', dir, '--yes', '--accept-limitations'), /install complete/);
+  assert.match(run('install', ...args, '--scope', 'project', '--project', dir, '--yes'), /install complete/);
 });
 
 test('OpenCode V2 separates display name from ID and preserves a maximum-length core description', async () => {
@@ -195,7 +195,7 @@ test('OpenCode V2 separates display name from ID and preserves a maximum-length 
   const skill = structuredClone(catalog.get('skill/bdv-handoff')!);
   if (skill.definition.kind !== 'skill') throw new Error('Expected skill');
   skill.definition.description = 'x'.repeat(1024);
-  assert.equal(opencode.check(skill, catalog).status, 'limited');
+  assert.equal(opencode.check(skill, catalog).status, 'supported');
   const output = opencode.render(skill, catalog)[0]!;
   const metadata = parse(output.content.toString().split('---')[1]!);
   assert.equal(output.path, 'skills/bdv-handoff/SKILL.md');

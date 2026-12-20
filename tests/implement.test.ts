@@ -19,7 +19,7 @@ for (const scope of ['project', 'global'] as const) for (const harness of ['open
     assert.deepEqual(selectAssets(catalog, [skill.key]).map(asset => asset.key), [skill.key, helper.key]);
     assert.deepEqual(selectAssets(catalog, [skill.key], false).map(asset => asset.key), [skill.key]);
     const adapter = getAdapter(harness);
-    assert.equal(adapter.check(skill, catalog).status, harness === 'opencode' ? 'limited' : 'supported');
+    assert.equal(adapter.check(skill, catalog).status, 'supported');
     assert.equal(adapter.check(helper, catalog).status, 'supported');
     for (const id of ['codex']) {
       assert.equal(getAdapter(id).check(helper, catalog).status, 'unsupported');

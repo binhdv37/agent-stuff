@@ -26,8 +26,8 @@ test('Pi preserves skills/resources and distinguishes activation from display me
   const asset = structuredClone(catalog.get('skill/bdv-handoff')!);
   if (asset.definition.kind !== 'skill') throw new Error('Expected skill');
   const report = adapter.check(asset, catalog);
-  assert.equal(report.status, 'limited');
-  assert.deepEqual(report.issues.map(i => i.field).sort(), ['activation', 'argument_hint', 'display_name', 'short_description']);
+  assert.equal(report.status, 'supported');
+  assert.deepEqual(report.notices.map(notice => notice.field).sort(), ['argument_hint', 'display_name', 'short_description']);
   assert.equal(metadata(asset, catalog)['disable-model-invocation'], true);
   assert.equal(metadata(asset, catalog).name, asset.definition.id);
   assert.equal(metadata(asset, catalog).description, asset.definition.description);
@@ -35,11 +35,13 @@ test('Pi preserves skills/resources and distinguishes activation from display me
   for (const [name, bytes] of asset.resources) {
     assert.deepEqual(adapter.render(asset, catalog).find(f => f.path === `skills/${asset.definition.id}/${name}`)!.content, bytes);
   }
-  asset.definition.activation = 'matching-request';
   delete asset.definition.display_name;
   delete asset.definition.short_description;
   delete asset.definition.argument_hint;
   asset.definition.description = 'x'.repeat(1024);
+  assert.equal(adapter.check(asset, catalog).status, 'supported');
+  assert.equal(metadata(asset, catalog)['disable-model-invocation'], true);
+  asset.definition.activation = 'matching-request';
   assert.equal(adapter.check(asset, catalog).status, 'supported');
   assert.equal(metadata(asset, catalog)['disable-model-invocation'], false);
   assert.equal(metadata(asset, catalog).description.length, 1024);
@@ -120,40 +122,42 @@ for (const scope of ['project', 'global'] as const) test(`Pi CLI lifecycle prote
     cwd: project, env: { ...process.env, HOME: home, NO_COLOR: '1' }, encoding: 'utf8', stdio: 'pipe', timeout: 30000,
   });
   const install = [...destination, '--source', source, ...selection];
-  assert.throws(() => run('install', ...install, '--yes'), /accept-limitations/);
-  run('install', ...install, '--dry-run');
+  assert.match(run('install', ...install, '--dry-run'), /Info:/);
   await assert.rejects(access(context.target));
   await assert.rejects(access(context.manifest));
-  // A skill with unsupported agent companions must not silently become standalone.
-  assert.throws(() => run('install', ...destination, '--source', path.resolve('.'),
-    '--only', 'skill/bdv-code-review', '--yes', '--accept-limitations'), /unsupported assets/);
-  await assert.rejects(access(context.manifest));
+  for (const harness of ['codex', 'pi'] as const) {
+    for (const asset of ['skill/bdv-code-review', 'skill/bdv-implement']) {
+      assert.throws(() => run('install', '--agent', harness, '--scope', scope, '--project', project,
+        '--source', path.resolve('.'), '--only', asset, '--yes'), /unsupported assets.*agent\/bdv-/);
+    }
+    await assert.rejects(access((await targetContext(scope, project, home, harness)).manifest));
+  }
   const unmanaged = path.join(context.target, 'prompts/bdv-change-report.md');
   await mkdir(path.dirname(unmanaged), { recursive: true });
   await writeFile(unmanaged, 'unmanaged command');
-  assert.throws(() => run('install', ...install, '--yes', '--accept-limitations'), /conflicts/);
+  assert.throws(() => run('install', ...install, '--yes'), /conflicts/);
   assert.equal(await readFile(unmanaged, 'utf8'), 'unmanaged command');
   await assert.rejects(access(context.manifest));
   await rm(unmanaged);
-  run('install', ...install, '--yes', '--accept-limitations');
+  run('install', ...install, '--yes');
   const manifest = (await readManifest(context))!;
   assert.ok(manifest.files.some(f => f.path === 'prompts/bdv-change-report.md'));
   const catalog = await loadCatalog(path.join(source, 'core'));
   for (const asset of ['skill/bdv-teach', 'command/bdv-change-report']) {
     for (const f of adapter.render(catalog.get(asset)!, catalog)) assert.deepEqual(await readFile(path.join(context.target, f.path)), f.content);
   }
-  run('install', ...install, '--yes', '--accept-limitations');
+  run('install', ...install, '--yes');
   assert.deepEqual(await readManifest(context), manifest);
   const status = JSON.parse(run('status', ...destination, '--json'));
   assert.ok(status.installations[0].files.every((f: { status: string }) => f.status === 'unchanged'));
   const workflowPath = path.join(source, 'core/skills/bdv-change-report/instructions.md');
   await writeFile(workflowPath, await readFile(workflowPath, 'utf8') + '\nUpdated workflow.\n');
-  run('update', ...destination, '--yes', '--accept-limitations');
+  run('update', ...destination, '--yes');
   const prompt = path.join(context.target, 'prompts/bdv-change-report.md');
   assert.match(await readFile(prompt, 'utf8'), /Updated workflow/);
   const original = await readFile(prompt);
   await writeFile(prompt, 'personal edits');
-  assert.throws(() => run('update', ...destination, '--yes', '--accept-limitations'), /conflicts/);
+  assert.throws(() => run('update', ...destination, '--yes'), /conflicts/);
   assert.throws(() => run('uninstall', ...destination, '--yes'), /conflicts/);
   assert.equal(await readFile(prompt, 'utf8'), 'personal edits');
   await writeFile(prompt, original);

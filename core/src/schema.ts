@@ -5,11 +5,13 @@ export const relativePath = z.string().min(1).refine(value =>
   !value.startsWith('/') && value.split('/').every(p => p !== '' && p !== '.' && p !== '..'),
   'Expected a normalized relative path inside the asset');
 export type FieldCategory = 'structure' | 'metadata' | 'content' | 'behavior' | 'enforcement';
-export type FieldMeaning = { category: FieldCategory; description: string };
+export type FieldMeaning = { category: FieldCategory; description: string; omission?: 'notice' };
 
 // Attach semantics after optional/default/refinement wrappers so JSON export retains them.
 const field = <T extends z.ZodType>(validator: T, category: FieldCategory, description: string): T =>
   validator.meta({ description, 'x-core-category': category });
+const advisory = <T extends z.ZodType>(validator: T): T =>
+  validator.meta({ ...validator.meta(), 'x-core-omission': 'notice' });
 
 const id = z.string().max(64).regex(/^[a-z0-9]+(-[a-z0-9]+)*$/);
 const common = {
@@ -30,8 +32,10 @@ const decision = z.enum(['allow', 'ask', 'deny']);
 export const definitionSchema = z.discriminatedUnion('kind', [
   z.strictObject({ ...common, ...content,
     kind: field(z.literal('skill'), 'structure', 'Definition kind; must match its catalog directory.'),
-    activation: field(z.enum(['explicit', 'matching-request']).default('explicit'), 'behavior', 'explicit: the user explicitly requests the workflow or names the skill. matching-request: the model may select it for a matching request; automatic invocation is not guaranteed.'),
-    argument_hint: field(z.string().optional(), 'metadata', 'User-facing input hint; not a parser, default value, or native placeholder syntax.'),
+    activation: field(z.enum(['explicit', 'matching-request']).default('explicit'), 'behavior', 'explicit: disable automatic invocation. Manual invocation follows the harness. matching-request: the model may select it for a matching request; automatic invocation is not guaranteed.'),
+    display_name: advisory(common.display_name),
+    short_description: advisory(common.short_description),
+    argument_hint: advisory(field(z.string().optional(), 'metadata', 'User-facing input hint; not a parser, default value, or native placeholder syntax.')),
   }),
   z.strictObject({ ...common, ...content,
     kind: field(z.literal('agent'), 'structure', 'Definition kind; must match its catalog directory.'),

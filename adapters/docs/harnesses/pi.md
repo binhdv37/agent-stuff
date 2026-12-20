@@ -1,6 +1,6 @@
 # Pi: native baseline
 
-Adapter `pi`, revision **1**, core contract **5**, YAML schema **1**.
+Adapter `pi`, revision **1**, core contract **7**, YAML schema **1**.
 Baseline: installed `@earendil-works/pi-coding-agent` **1.5.2**; docs and compiled
 loader source read **2026-11-15**. This version is a checked baseline, not a
 promised version range; the CLI does not gate Pi versions.
@@ -13,9 +13,8 @@ promised version range; the CLI does not gate Pi versions.
 - `name` retains the core ID; `description` is unchanged, avoiding any added guard
   exceeding Pi's 1024-character limit. Names are limited to 64 characters.
 - `disable-model-invocation: true` hides explicit skills from system-prompt
-  advertisement. `/skill:<id> arguments` still loads them. This is limited against
-  core's broader natural-language explicit request semantics and is not a read
-  permission boundary. Matching-request uses `false`.
+  advertisement. Use `/skill:<id> arguments` for manual invocation.
+  Matching-request uses `false`.
 - Prompt filenames define `/<id>` commands. Templates consume `description` and
   `argument-hint`; `$ARGUMENTS` joins parsed arguments. Substitution is single-pass,
   including inside code blocks; the adapter rejects workflow bodies containing
