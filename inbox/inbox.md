@@ -17,9 +17,3 @@
 - **Source** [GitHub](https://github.com/cathrynlavery/diagram-design)
 - **Summary** Creates branded diagrams as self-contained HTML and SVG.
 - **Try** Review its diagram layout guides and reusable brand profiles.
-
-## bdv-aip-rest
-
-- **Source** [bdv-aip-rest.install.sh](./bdv-aip-rest.install.sh)
-- **Summary** Reference skill for designing and reviewing HTTP/JSON APIs using Google’s API Improvement Proposals.
-- **Try** Review a paginated REST endpoint and check whether the skill explains cursor handling and when clients should stop fetching pages.
